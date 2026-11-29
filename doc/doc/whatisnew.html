@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Release notes and version history - Report Manager Docs</title>
-<meta name="description" content="Version 4.0.16 release notes: Linux desktop designer, Lazarus packages with PDF export, preview and designer, AI assistants on Linux, plus version history.">
+<meta name="description" content="Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.24, and the full version history.">
 <link rel="canonical" href="https://reportman.es/doc/whatisnew.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -230,6 +230,26 @@
 <h1>Release notes and version history</h1>
 <h2>Release notes</h2>
     <h3><b>What is new</b></h3>
+
+    <p>Version 4.1.0, preview (November 2026)</p>
+    <ul>
+      <li><b>The engine in JavaScript</b>: the <code>@reportman/*</code> packages on npm open a
+        report, lay it out and write its PDF in <b>Node.js</b> and in the <b>browser</b>, with no
+        native code, no WebAssembly and no Docker &mdash; a translation of the .NET engine of the
+        same release, checked against it report by report, down to the bytes of the PDF where the
+        fonts allow it. Published under the npm tag <code>next</code>:
+        <a href="npm.html">Report Manager in JavaScript</a>.</li>
+      <li><b>The web designer inside your own application</b>: the
+        <code>&lt;reportman-designer&gt;</code> element with its server side for Node.js, mounted on
+        a route of your own application, with no container and no .NET. It opens and saves the same
+        <code>.rep</code> files the Delphi and .NET designers read, previews their PDF with the
+        JavaScript engine and reads the schema of your connections for the SQL editor. The <b>AI
+        copilot</b> comes with it, through your own server to Reportman AI.
+        <a href="/demo/designer/">Try it in your browser</a>, where the whole designer &mdash;its
+        server side too&mdash; runs inside the page.</li>
+      <li>It is a <b>preview</b>: the API may still change before the final 4.1.0, so pin the exact
+        version you install if you build on it now.</li>
+    </ul>
 
     <p>Version 4.0.24 (November 2026)</p>
     <ul>

@@ -204,7 +204,7 @@
     "desc": "Reference for the reportman.py ctypes binding: ReportMan class plus rp_open, rp_execute, rp_preview, rp_print and set_param wrappers for the ActiveX API."
   },
   "/doc/refbarcode.html": {
-    "desc": "TRpBarcode properties: barcode types (2of5, Code39, Code128, EAN, MSI, PDF417, QR), checksum, module width, ratio, value expression and rotation."
+    "desc": "TRpBarcode properties: types (2of5, Code39, Code128, EAN, MSI, PDF417, QR), checksum, module width, ratio, value expression, rotation and ECC Level."
   },
   "/doc/refchart.html": {
     "desc": "TRpChart properties: data and series expressions, chart type, native vs TeeChart driver, 3D view, legend, Y-axis range and per-value color expressions."
@@ -470,7 +470,7 @@
   },
   "/doc/whatisnew.html": {
     "title": "Release notes and version history",
-    "desc": "Version 4.0.16 release notes: Linux desktop designer, Lazarus packages with PDF export, preview and designer, AI assistants on Linux, plus version history."
+    "desc": "Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.24, and the full version history."
   },
   "/tutorial/dropping.html": {
     "title": "Tutorial: dropping labels and fields",

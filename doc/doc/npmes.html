@@ -309,6 +309,7 @@ import { createDesignerServer, nodeHandler } from '@reportman/designer-server';
 const designer = createDesignerServer({
   dataPath: './reportman-data',          // los informes y las conexiones
   authorize: (check, request) =&gt; request.raw.user?.canDesignReports === true,
+  ai: true,                              // el copiloto de IA, por su propio servidor
 });
 
 const app = express();
@@ -323,8 +324,15 @@ aplicación</b>: sin <code>authorize</code>, el diseñador contesta solo a la m�
 y la comprobación que recibe dice qué se está pidiendo &mdash;abrir o ejecutar los informes de un
 alias, guardar en él, o abrir datos y evaluar expresiones&mdash;.</p>
 
-<p>El <b>copiloto de IA no forma parte de esto</b>: el asistente vive en Reportman Server, y aquí el
-diseñador se abre sin él (<code>no-ai</code>).</p>
+<p>El <b>copiloto de IA viene con él</b>, con <code>ai: true</code>: el copiloto que diseña y cambia
+un informe a partir de una petición en lenguaje llano, y los asistentes de SQL y de expresiones. Sus
+llamadas van <b>por su propio servidor</b> hasta <a href="https://ai.reportman.es/es" target="_blank" rel="noopener">Reportman
+AI</a>, como esa instalación &mdash;la página no habla nunca con la nube, así que no lleva ningún
+secreto ni hay un origen que registrar&mdash;. Sin cuenta de Reportman AI pagan sus créditos de
+invitado, y la persona puede entrar desde el chat; a partir de ahí paga su cuenta. El SQL que
+escribe el copiloto se ejecuta solo para saber sus columnas: un único <code>SELECT</code>, en una
+conexión que se cierra sin confirmar. Si no pone <code>ai</code>, el diseñador se abre sin él
+(<code>no-ai</code>).</p>
 
 <p class="doc-note"><b><code>@reportman/designer</code> y <code>@reportman/designer-server</code>
 llegan a npm con la siguiente publicación de la versión preliminar.</b> Su código fuente ya está en

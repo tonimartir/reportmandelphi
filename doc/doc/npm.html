@@ -305,6 +305,7 @@ import { createDesignerServer, nodeHandler } from '@reportman/designer-server';
 const designer = createDesignerServer({
   dataPath: './reportman-data',          // the reports and the connections
   authorize: (check, request) =&gt; request.raw.user?.canDesignReports === true,
+  ai: true,                              // the AI copilot, through your own server
 });
 
 const app = express();
@@ -319,8 +320,14 @@ the designer answers only the machine it runs on, and the check it is given says
 asked &mdash; open or run the reports of an alias, save in it, or open data and evaluate
 expressions.</p>
 
-<p>The <b>AI copilot is not part of it</b>: the assistant lives in Reportman Server, and the
-designer opens without it here (<code>no-ai</code>).</p>
+<p>The <b>AI copilot comes with it</b>, with <code>ai: true</code>: the copilot that designs and
+changes a report from a request in plain words, and the SQL and expression assistants. Its calls go
+<b>through your own server</b> to <a href="https://ai.reportman.es/" target="_blank" rel="noopener">Reportman
+AI</a>, as that installation &mdash; the page never talks to the cloud, so it carries no secret and
+there is no origin to register. Without a Reportman AI account its guest credits pay, and the person
+can sign in from the chat; from then on their account pays. The SQL the copilot writes is run only
+to learn its columns: a single <code>SELECT</code>, on a connection closed without committing. Leave
+<code>ai</code> out and the designer opens without it (<code>no-ai</code>).</p>
 
 <p class="doc-note"><b><code>@reportman/designer</code> and <code>@reportman/designer-server</code>
 arrive on npm with the next publish of the preview.</b> Their sources are already in the
