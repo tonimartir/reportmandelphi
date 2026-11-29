@@ -237,18 +237,21 @@
         report, lay it out and write its PDF in <b>Node.js</b> and in the <b>browser</b>, with no
         native code, no WebAssembly and no Docker &mdash; a translation of the .NET engine of the
         same release, checked against it report by report, down to the bytes of the PDF where the
-        fonts allow it. Published under the npm tag <code>next</code>:
+        fonts allow it. Until the final 4.1.0, each preview is the newest on npm, so a plain
+        <code>npm install @reportman/node</code> gets it:
         <a href="npm.html">Report Manager in JavaScript</a>.</li>
       <li><b>The web designer inside your own application</b>: the
         <code>&lt;reportman-designer&gt;</code> element with its server side for Node.js, mounted on
         a route of your own application, with no container and no .NET. It opens and saves the same
         <code>.rep</code> files the Delphi and .NET designers read, previews their PDF with the
         JavaScript engine and reads the schema of your connections for the SQL editor. The <b>AI
-        copilot</b> comes with it, through your own server to Reportman AI.
+        copilot</b> comes with it, through your own server to Reportman AI. Both are on npm,
+        <code>@reportman/designer</code> and <code>@reportman/designer-server</code>.
         <a href="/demo/designer/">Try it in your browser</a>, where the whole designer &mdash;its
         server side too&mdash; runs inside the page.</li>
       <li>It is a <b>preview</b>: the API may still change before the final 4.1.0, so pin the exact
-        version you install if you build on it now.</li>
+        version you install if you build on it now. The installable 4.0 release, with the Windows,
+        Linux and macOS designers, is the one below.</li>
     </ul>
 
     <p>Version 4.0.24 (November 2026)</p>
