@@ -587,6 +587,131 @@
           "relationshipContext": ""
         }
       ]
+    },
+    {
+      "name": "PROMISSORY_NOTES",
+      "context": "Promissory notes (pagares) the company pays its Spanish suppliers with, one per payment. Each one is written on a blank form of the bank; NOTE_NUMBER is the serial number the bank printed on that form.",
+      "columns": [
+        {
+          "name": "NOTE_ID",
+          "dataType": "Integer",
+          "context": "",
+          "isPrimaryKey": true,
+          "detectedType": "INTEGER"
+        },
+        {
+          "name": "NOTE_NUMBER",
+          "dataType": "String",
+          "context": "Serial number printed by the bank on the form, with thousand points, e.g. '2.434.157'.",
+          "isPrimaryKey": false,
+          "detectedType": "VARCHAR(12)"
+        },
+        {
+          "name": "SUPPLIER_ID",
+          "dataType": "Integer",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "INTEGER"
+        },
+        {
+          "name": "ISSUE_DATE",
+          "dataType": "Date",
+          "context": "Date the note is signed and sent. ISO text 'YYYY-MM-DD'.",
+          "isPrimaryKey": false,
+          "detectedType": "DATE"
+        },
+        {
+          "name": "DUE_DATE",
+          "dataType": "Date",
+          "context": "Date the bank pays the note. ISO text 'YYYY-MM-DD'.",
+          "isPrimaryKey": false,
+          "detectedType": "DATE"
+        },
+        {
+          "name": "AMOUNT",
+          "dataType": "Numeric",
+          "context": "Amount of the note, in euros.",
+          "isPrimaryKey": false,
+          "detectedType": "REAL"
+        },
+        {
+          "name": "INVOICES",
+          "dataType": "String",
+          "context": "The supplier invoices the note pays, as text.",
+          "isPrimaryKey": false,
+          "detectedType": "NVARCHAR(80)"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "constraintName": "FK_PROMISSORY_NOTES_0",
+          "targetTable": "SUPPLIERS",
+          "sourceColumns": [
+            "SUPPLIER_ID"
+          ],
+          "targetColumns": [
+            "SUPPLIER_ID"
+          ],
+          "relationshipContext": "The supplier the note pays."
+        }
+      ]
+    },
+    {
+      "name": "SUPPLIERS",
+      "context": "Spanish suppliers of the distributor (olive oil, cheese, preserves), paid with promissory notes.",
+      "columns": [
+        {
+          "name": "SUPPLIER_ID",
+          "dataType": "Integer",
+          "context": "",
+          "isPrimaryKey": true,
+          "detectedType": "INTEGER"
+        },
+        {
+          "name": "NAME",
+          "dataType": "String",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "NVARCHAR(60)"
+        },
+        {
+          "name": "TAX_ID",
+          "dataType": "String",
+          "context": "Spanish tax identification number (NIF).",
+          "isPrimaryKey": false,
+          "detectedType": "VARCHAR(12)"
+        },
+        {
+          "name": "ADDRESS",
+          "dataType": "String",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "NVARCHAR(60)"
+        },
+        {
+          "name": "POSTAL_CODE",
+          "dataType": "String",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "VARCHAR(10)"
+        },
+        {
+          "name": "CITY",
+          "dataType": "String",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "NVARCHAR(40)"
+        },
+        {
+          "name": "PROVINCE",
+          "dataType": "String",
+          "context": "",
+          "isPrimaryKey": false,
+          "detectedType": "NVARCHAR(40)"
+        }
+      ],
+      "foreignKeys": [
+      ]
     }
   ],
   "schemas": [
@@ -720,6 +845,34 @@
           "DIRECTION",
           "GREETING",
           "PARAGRAPH"
+        ]
+      }
+    },
+    {
+      "name": "Payments",
+      "description": "Promissory notes paid to the Spanish suppliers, for the sample that fills the bank's pre-printed form.",
+      "tables": [
+        "PROMISSORY_NOTES",
+        "SUPPLIERS"
+      ],
+      "columns": {
+        "PROMISSORY_NOTES": [
+          "NOTE_ID",
+          "NOTE_NUMBER",
+          "SUPPLIER_ID",
+          "ISSUE_DATE",
+          "DUE_DATE",
+          "AMOUNT",
+          "INVOICES"
+        ],
+        "SUPPLIERS": [
+          "SUPPLIER_ID",
+          "NAME",
+          "TAX_ID",
+          "ADDRESS",
+          "POSTAL_CODE",
+          "CITY",
+          "PROVINCE"
         ]
       }
     }

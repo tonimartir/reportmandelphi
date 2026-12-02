@@ -9,7 +9,11 @@ row order).
 
 It also holds FISHES, the classic Borland "biolife" table of the Fishes
 sample, read from repman/repsamples/biolife.xml (MIDAS XML): the pictures are
-stored as JPEG, which every render driver embeds as is.
+stored as JPEG, which every render driver embeds as is. And SUPPLIERS and
+PROMISSORY_NOTES, the Spanish suppliers of the distributor and the promissory
+notes (pagares) of a payment run, for the sample that fills the bank's
+pre-printed form; they are written after everything else and draw nothing
+from the random generator, so the other tables stay as they were.
 
     python make-samples-db.py <output.db>
 
@@ -237,6 +241,27 @@ CREATE TABLE GREETINGS (
 CREATE INDEX IX_ORDERS_CUSTOMER ON ORDERS(CUSTOMER_ID);
 CREATE INDEX IX_ORDERS_DATE ON ORDERS(ORDER_DATE);
 CREATE INDEX IX_PRODUCTS_CATEGORY ON PRODUCTS(CATEGORY_ID);
+-- The promissory notes the distributor pays its Spanish suppliers with, for
+-- the sample that fills the bank's pre-printed form. NVARCHAR for the
+-- accented Spanish names
+CREATE TABLE SUPPLIERS (
+    SUPPLIER_ID   INTEGER PRIMARY KEY,
+    NAME          NVARCHAR(60) NOT NULL,
+    TAX_ID        VARCHAR(12) NOT NULL,
+    ADDRESS       NVARCHAR(60) NOT NULL,
+    POSTAL_CODE   VARCHAR(10) NOT NULL,
+    CITY          NVARCHAR(40) NOT NULL,
+    PROVINCE      NVARCHAR(40) NOT NULL
+);
+CREATE TABLE PROMISSORY_NOTES (
+    NOTE_ID       INTEGER PRIMARY KEY,
+    NOTE_NUMBER   VARCHAR(12) NOT NULL,
+    SUPPLIER_ID   INTEGER NOT NULL REFERENCES SUPPLIERS(SUPPLIER_ID),
+    ISSUE_DATE    DATE NOT NULL,
+    DUE_DATE      DATE NOT NULL,
+    AMOUNT        REAL NOT NULL,
+    INVOICES      NVARCHAR(80) NOT NULL
+);
 """
 
 
@@ -275,6 +300,27 @@ GREETINGS = [
      'น้ำมันมะกอกของเราสกัดเย็นจากมะกอกที่เก็บเกี่ยวในเดือนตุลาคม'),
     ('Japanese', '日本語', 'Japanese', 'LTR', 'ご注文ありがとうございます',
      '当店のオリーブオイルは、10月に収穫したアルベキーナ種を低温圧搾しています。'),
+]
+
+# Spanish suppliers of the distributor, invented
+# (id, name, tax id, address, postal code, city, province)
+SUPPLIERS = [
+    (1, 'Almazara Hermanos Robledo, S.L.', 'B00000011', 'Camino del Olivar, 14', '23370',
+     'Orcera', 'Jaén'),
+    (2, 'Quesería La Vega del Esla, S.A.', 'A00000022', 'Calle Mayor, 3', '24210',
+     'Mansilla de las Mulas', 'León'),
+    (3, 'Conservas Moure e Hijos, S.L.', 'B00000033', 'Avenida do Porto, 27', '36600',
+     'Vilagarcía de Arousa', 'Pontevedra'),
+]
+
+# The promissory notes (pagarés) of a payment run: the number is the one the
+# bank printed on each form, and the invoices are the supplier's
+# (id, form number, supplier, issue date, due date, amount, invoices)
+PROMISSORY_NOTES = [
+    (1, '2.434.157', 1, '2025-12-15', '2026-02-13', 4385.40, 'F-2025/0412 y F-2025/0438'),
+    (2, '2.434.158', 2, '2025-12-15', '2026-02-13', 1234.56, 'Q-1187'),
+    (3, '2.434.159', 3, '2025-12-15', '2026-03-16', 2875.90, '25/0961, 25/0977 y 25/1004'),
+    (4, '2.434.160', 1, '2025-12-15', '2026-03-16', 960.00, 'F-2025/0459'),
 ]
 
 BIOLIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -388,12 +434,16 @@ def main():
     db.executemany('INSERT INTO GREETINGS VALUES (?,?,?,?,?,?,?)',
                    [(n,) + g for n, g in enumerate(GREETINGS, start=1)])
 
+    db.executemany('INSERT INTO SUPPLIERS VALUES (?,?,?,?,?,?,?)', SUPPLIERS)
+    db.executemany('INSERT INTO PROMISSORY_NOTES VALUES (?,?,?,?,?,?,?)', PROMISSORY_NOTES)
+
     db.commit()
     db.execute('VACUUM')
     db.close()
     print('%s: %d categories, %d products, %d customers, %d employees, %d orders, '
-          '%d lines, %d fishes' % (out, len(CATEGORIES), len(products), len(customers),
-                                   len(EMPLOYEES), len(orders), len(lines), len(fishes)))
+          '%d lines, %d fishes, %d promissory notes' % (
+              out, len(CATEGORIES), len(products), len(customers), len(EMPLOYEES),
+              len(orders), len(lines), len(fishes), len(PROMISSORY_NOTES)))
     return 0
 
 

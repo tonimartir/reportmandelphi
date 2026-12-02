@@ -66,6 +66,9 @@ PARAM_UNKNOWN = 16
 CHART_BAR, CHART_HORZBAR, CHART_PIE = 1, 3, 5
 BARCODE_EAN13 = 15
 DRAW_FULL = 2
+# Background Style of a section (TrpBackStyle): the image only in the designer,
+# also in the preview (not on paper), or printed too
+BACK_DESIGN, BACK_PREVIEW, BACK_PRINT = range(3)
 DRIVER_MYBASE = 1
 DRIVER_FIREDAC = 9
 
@@ -382,10 +385,15 @@ class Section:
         out.i('SKIPTYPE', 0)
         out.b('ININUMPAGE', False)
         out.b('GLOBAL', False)
-        out.i('DPIRES', 100)
+        out.i('DPIRES', get('dpi', 100))
         out.i('CACHEDIMAGE', 0)
-        out.i('BACKSTYLE', 0)
+        out.i('BACKSTYLE', get('backstyle', BACK_DESIGN))
         out.i('DRAWSTYLE', DRAW_FULL)
+        image = get('image', b'')
+        if image:
+            # WritePropertyB: the bytes in hexadecimal, as StreamToBin writes them
+            out.raw('<STREAM type="Binary" size="%d">%s</STREAM>'
+                    % (len(image), rp_string(image.hex().upper())))
         for item in self.items:
             item.write(out)
         out.raw('</SECTION>')
@@ -560,7 +568,7 @@ class Report:
         out.i('RIGHTMARGIN', p.get('right', MARGIN_R))
         out.i('BOTTOMMARGIN', p.get('bottom', MARGIN_B))
         out.i('PRINTERSELECT', 0)
-        out.i('LANGUAGE', -1)
+        out.i('LANGUAGE', p.get('language', -1))   # 1: Spanish (NumToText)
         out.i('COPIES', 1)
         out.b('COLLATECOPIES', False)
         out.b('TWOPASS', False)
@@ -995,6 +1003,125 @@ def labels():
     return rep
 
 
+# ---------------------------------------------------------------------------
+# Promissory notes on the bank's pre-printed form
+# ---------------------------------------------------------------------------
+# The blank form, as a scanner gives it at 150 dpi (make-promissory-form.py)
+FORM_JPG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'promissory-note-form.jpg')
+FORM_DPI = 150
+
+
+def mm(value):
+    """Millimetres to twips."""
+    return int(round(value * 1440 / 25.4))
+
+
+# Where the note is on the sheet (bottom right of an A4), and the baselines of
+# its lines of text, a sixth of an inch apart, measured on the form
+NOTE_X, NOTE_Y = 35.0, 217.0
+NOTE_LINES = [32.0 + 25.4 / 6 * n for n in range(1, 5)]   # payee, words, words, place
+
+
+def promissory_note():
+    """Fills the bank's pre-printed promissory note. The scanned blank form is
+    the background of the section, at the resolution of the scan, so it has
+    the size of the paper; the page margins are zero, so every position is
+    measured from the edge of the sheet. Background Style 'Preview': the form
+    shows in the designer and the preview, and the printer gets only the data
+    (the PDF of the Delphi and Free Pascal engines leaves it out too; the PDF of
+    the .NET and JavaScript engines draws it)."""
+    rep = Report('Promissory notes (pre-printed form)',
+                 "Promissory notes filled in on the bank's pre-printed form")
+    rep.schema = 'Payments'
+    rep.page = {'left': 0, 'right': 0, 'top': 0, 'bottom': 0, 'language': 1}
+    rep.param('FIRST_NOTE', PARAM_INTEGER, 1, 'From promissory note', datasets=('NOTES',))
+    rep.param('LAST_NOTE', PARAM_INTEGER, 4, 'To promissory note', datasets=('NOTES',))
+    months = ("'enero     febrero   marzo     abril     mayo      junio     julio     "
+              "agosto    septiembreoctubre   noviembre diciembre '")
+
+    def month(column):
+        return ("TRIM(SUBSTR(" + months + ", CAST(STRFTIME('%m', " + column +
+                ") AS INTEGER)*10-9, 10))")
+
+    def day(column):
+        return "CAST(STRFTIME('%d', " + column + ") AS INTEGER)"
+
+    def year(column):
+        return "CAST(STRFTIME('%Y', " + column + ") AS INTEGER)"
+
+    rep.dataset('NOTES', 'SELECT N.NOTE_ID, N.NOTE_NUMBER, N.AMOUNT, N.INVOICES, '
+                         'S.NAME AS SUPPLIER, S.ADDRESS, S.POSTAL_CODE, S.CITY, S.PROVINCE, '
+                         + day('N.DUE_DATE') + ' AS DUE_DAY, '
+                         + month('N.DUE_DATE') + ' AS DUE_MONTH, '
+                         + year('N.DUE_DATE') + ' AS DUE_YEAR, '
+                         + day('N.ISSUE_DATE') + ' AS ISSUE_DAY, '
+                         + month('N.ISSUE_DATE') + ' AS ISSUE_MONTH, '
+                         + year('N.ISSUE_DATE') + ' AS ISSUE_YEAR '
+                         'FROM PROMISSORY_NOTES N '
+                         'JOIN SUPPLIERS S ON S.SUPPLIER_ID = N.SUPPLIER_ID '
+                         'WHERE N.NOTE_ID BETWEEN :FIRST_NOTE AND :LAST_NOTE '
+                         'ORDER BY N.NOTE_ID')
+    sub = rep.subreport('NOTES')
+    with open(FORM_JPG, 'rb') as f:
+        form = f.read()
+    # One sheet per note: the section is the whole page, with the form behind
+    det = sub.section(SEC_DETAIL, PAGE_H, width=PAGE_W, skippage=True,
+                      image=form, dpi=FORM_DPI, backstyle=BACK_PREVIEW)
+
+    # The letter, above the perforation
+    det.label(mm(20), mm(18), mm(120), mm(7), COMPANY, size=16, style=BOLD, color=DARK)
+    det.label(mm(20), mm(26), mm(120), mm(4.5),
+              'Muelle de Levante 12 · 08039 Barcelona · NIF B00000000', size=8, color=GRAY)
+    for n, value in enumerate(['NOTES.SUPPLIER', 'NOTES.ADDRESS',
+                               "NOTES.POSTAL_CODE+' '+NOTES.CITY", 'NOTES.PROVINCE']):
+        det.expr(mm(110), mm(48 + n * 5), mm(85), mm(4.8), value, size=10,
+                 style=BOLD if n == 0 else 0, cut=True)
+    det.expr(mm(20), mm(86), mm(170), mm(4.8),
+             "'Barcelona, '+STR(NOTES.ISSUE_DAY)+' de '+NOTES.ISSUE_MONTH+' de '"
+             "+STR(NOTES.ISSUE_YEAR)", size=10, alignment=RIGHT)
+    det.label(mm(20), mm(100), mm(170), mm(4.8), 'Muy señores nuestros:', size=10)
+    det.label(mm(20), mm(108), mm(170), mm(10),
+              'Les remitimos al pie de esta carta nuestro pagaré, que pueden separar por la '
+              'línea de puntos, en pago de las facturas que se indican.', size=10,
+              wordwrap=True)
+    rows = [('Facturas', 'NOTES.INVOICES', ''),
+            ('Pagaré nº', 'NOTES.NOTE_NUMBER', ''),
+            ('Vencimiento', "STR(NOTES.DUE_DAY)+' de '+NOTES.DUE_MONTH+' de '"
+                            "+STR(NOTES.DUE_YEAR)", ''),
+            ('Importe', 'NOTES.AMOUNT', '#,##0.00 €')]
+    for n, (caption, value, fmt) in enumerate(rows):
+        y = mm(124 + n * 6)
+        det.label(mm(25), y, mm(32), mm(4.8), caption, size=10, color=GRAY)
+        det.expr(mm(60), y, mm(110), mm(4.8), value, size=10, style=BOLD, fmt=fmt)
+    det.label(mm(20), mm(158), mm(100), mm(4.8), 'Atentamente,', size=10)
+    det.label(mm(20), mm(178), mm(100), mm(4.8), COMPANY + ', S.L.', size=10, style=BOLD)
+    det.label(mm(20), mm(183), mm(100), mm(4.5), 'Administración', size=8, color=GRAY)
+
+    # The note: every field on its box or its dotted line, measured on the form
+    def at(x, y):
+        return mm(NOTE_X + x), mm(NOTE_Y + y)
+
+    def on_line(n):
+        return NOTE_LINES[n] - 3.7      # the top of a 10 pt text that sits on the dots
+
+    det.expr(*at(25, 22.1), mm(11), mm(4.6), 'NOTES.DUE_DAY', size=10, alignment=CENTER)
+    det.expr(*at(40, 22.1), mm(28), mm(4.6), 'NOTES.DUE_MONTH', size=10, alignment=CENTER)
+    det.expr(*at(73, 22.1), mm(15), mm(4.6), 'NOTES.DUE_YEAR', size=10, alignment=CENTER)
+    det.expr(*at(113, 21.4), mm(49), mm(5.4), 'NOTES.AMOUNT', size=12, style=BOLD,
+             alignment=RIGHT, fmt='#,##0.00')
+    det.expr(*at(12, on_line(0)), mm(156), mm(4.6), 'NOTES.SUPPLIER', size=10, cut=True)
+    det.expr(*at(20, on_line(1)), mm(148), mm(4.6), 'NUMTOTEXT(NOTES.AMOUNT, FALSE)',
+             size=10, cut=True)
+    det.label(*at(16, on_line(3)), mm(29), mm(4.6), 'Barcelona', size=10)
+    det.expr(*at(51, on_line(3)), mm(28), mm(4.6),
+             'TRIM(LOWERCASE(NUMTOTEXT(NOTES.ISSUE_DAY, FALSE)))', size=10, alignment=CENTER)
+    det.expr(*at(88, on_line(3)), mm(27), mm(4.6), 'NOTES.ISSUE_MONTH', size=10,
+             alignment=CENTER)
+    det.expr(*at(124, on_line(3)), mm(46), mm(4.6),
+             'TRIM(LOWERCASE(NUMTOTEXT(NOTES.ISSUE_YEAR, FALSE)))', size=10, alignment=CENTER)
+    return rep
+
+
 def fishes():
     """The classic sample (sample4.rep), now on the FISHES table of samples.db."""
     rep = Report('Fishes (classic)', 'The classic Report Manager sample: biolife fishes')
@@ -1340,6 +1467,7 @@ SAMPLES = [
     ('product-catalog.rep', product_catalog),
     ('monthly-sales.rep', monthly_sales),
     ('labels.rep', labels),
+    ('promissory-note.rep', promissory_note),
     ('letter.rep', letter),
     ('international.rep', international),
     ('contacts.rep', contacts),
