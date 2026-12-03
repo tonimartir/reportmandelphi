@@ -151,6 +151,35 @@ begin
   end;
 end;
 
+// The text format of Lazarus has the line ends of the system it runs in (LF
+// in Linux and macOS) and the expected file was made in Windows: there it is
+// the same text without its CR. In Delphi it is compared byte for byte.
+function SameTextFormat(AStream: TMemoryStream; const AFileName: string): Boolean;
+{$IFDEF FPC}
+var
+  LFile: TMemoryStream;
+
+  function WithoutCR(AText: TMemoryStream): string;
+  begin
+    SetString(Result, PAnsiChar(AText.Memory), AText.Size);
+    Result := StringReplace(Result, #13, '', [rfReplaceAll]);
+  end;
+
+begin
+  LFile := TMemoryStream.Create;
+  try
+    LFile.LoadFromFile(AFileName);
+    Result := WithoutCR(LFile) = WithoutCR(AStream);
+  finally
+    LFile.Free;
+  end;
+end;
+{$ELSE}
+begin
+  Result := SameBytes(AStream, AFileName);
+end;
+{$ENDIF}
+
 procedure Dump(const AFolder: string);
 var
   LReport: TRpReport;
@@ -202,8 +231,8 @@ begin
       LText := StreamText(LStream);
       Check((Pos('HubSchemaId', LText) = 0) and (Pos('SchemaName', LText) = 0),
         'text without them: no HubSchemaId nor SchemaName');
-      Check(SameBytes(LStream, AExpectedFolder + 'expected_plain' + EXPECTED_SUFFIX + '.txt'),
-        'text of a dataset without them, byte for byte as before');
+      Check(SameTextFormat(LStream, AExpectedFolder + 'expected_plain' + EXPECTED_SUFFIX + '.txt'),
+        'text of a dataset without them, as before');
     finally
       LStream.Free;
     end;
