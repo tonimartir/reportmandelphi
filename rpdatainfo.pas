@@ -560,6 +560,10 @@ type
    procedure Assign(Source:TPersistent);override;
    procedure Connect(databaseinfo:TRpDatabaseInfoList;params:TRpParamList);
    procedure Disconnect;
+   // A detail made of a union of datasets that were all read to the end:
+   // opening it again would leave it without records, the ones it has are
+   // filtered by its master
+   function IsDetailOfReadUnion(databaseinfo:TRpDatabaseInfoList):Boolean;
    destructor Destroy;override;
    constructor Create(Collection:TCollection);override;
    { IInterface }
@@ -3768,6 +3772,11 @@ begin
 {$ENDIF}
 {$IFDEF USERPDATASET}
       try
+{$IFDEF FPC}
+       // The filter is of the fields of the previous open, and it is set
+       // again when the records are loaded
+       TRpMemDataSet(FSQLInternalQuery).SetRecordFilter('');
+{$ENDIF}
        TRpMemDataSet(FSQLInternalQuery).IndexName:='';
        TRpMemDataSet(FSQLInternalQuery).IndexFieldNames:='';
        if Length(FMyBaseFileName)>0 then
@@ -3786,6 +3795,7 @@ begin
          // MyBase/MIDAS XML DataPacket via FireDAC (no libmidas on Linux)
          FDMemLoadFromMidasFile(TRpMemDataSet(FSQLInternalQuery),afilename);
          TRpMemDataSet(FSQLInternalQuery).IndexFieldNames:=FMyBaseIndexFields;
+         FSQLInternalQuery.First;
 {$ENDIF}
 {$IFNDEF FPC}
 {$IFNDEF USERPFDMEM}
@@ -3834,6 +3844,8 @@ begin
               [ExpandFileName(afilename), ChangeFileExt(ExtractFileName(afilename), '.xml')]);
           FDMemLoadFromMidasFile(TRpMemDataSet(FSQLInternalQuery), afilename);
           TRpMemDataSet(FSQLInternalQuery).IndexFieldNames := FMyBaseIndexFields;
+          // The index keeps the current record, that may not be its first one
+          FSQLInternalQuery.First;
 {$ENDIF}
         end;
        end
@@ -3894,10 +3906,7 @@ begin
           end;
 {$ENDIF}
 {$IFDEF FPC}
-          if (TMemDataSet(FSQLInternalQuery).Filter<>afilter) then
-          begin
-           raise Exception.Create('Filter not implemented in memdataset');
-          end;
+          TRpMemDataSet(FSQLInternalQuery).SetRecordFilter(afilter);
 {$ENDIF}
          except
           on E:Exception do
@@ -4232,7 +4241,6 @@ begin
       end;
      rpdatamybase:
       begin
-{$IFNDEF FPC}
        TRpMemDataSet(FSQLInternalQuery).MasterFields:=MyBaseMasterFields;
        TRpMemDataSet(FSQLInternalQuery).MasterSource:=FMasterSource;
 {$IFDEF USERPDATASET}
@@ -4241,7 +4249,6 @@ begin
        else
 {$ENDIF}
         FMasterSource.DataSet:=datainfosource.Dataset;
-{$ENDIF}
       end;
      rpdatabde:
       begin
@@ -4429,6 +4436,48 @@ begin
   if FDataset=FSQLInternalQuery then
    FDataset.Active:=false;
  end;
+end;
+
+function TRpDataInfoItem.IsDetailOfReadUnion(databaseinfo:TRpDatabaseInfoList):Boolean;
+var
+ i,index:integer;
+ dbinfo:TRpDatabaseInfoItem;
+ source:TRpDataInfoItem;
+ datasetname:string;
+ commonfields:TStringList;
+begin
+ Result:=false;
+ if (FDataUnions.Count<1) or (Length(FDataSource)<1) or
+  (Length(FMyBaseMasterFields)<1) or (Length(FMyBaseFilename)>0) then
+  exit;
+ dbinfo:=databaseinfo.ItemByName(FDatabaseAlias);
+ if not Assigned(dbinfo) then
+  exit;
+ if dbinfo.Driver<>rpdatamybase then
+  exit;
+ if not Assigned(FDataset) then
+  exit;
+ if (FDataset<>FSQLInternalQuery) or (not FDataset.Active) then
+  exit;
+ commonfields:=TStringList.Create;
+ try
+  for i:=0 to FDataUnions.Count-1 do
+  begin
+   datasetname:=FDataUnions[i];
+   ExtractUnionFields(datasetname,commonfields);
+   index:=TRpDataInfoList(Collection).IndexOf(datasetname);
+   if index<0 then
+    exit;
+   source:=TRpDataInfoList(Collection).Items[index];
+   if not Assigned(source.Dataset) then
+    exit;
+   if (not source.Dataset.Active) or (not source.Dataset.Eof) then
+    exit;
+  end;
+ finally
+  commonfields.free;
+ end;
+ Result:=true;
 end;
 
 constructor TRpDatainfoitem.Create(Collection:TCollection);
@@ -6179,14 +6228,8 @@ begin
    data.Next;
   end;
   client.First;
-{$IFNDEF FPC}
   if data is TRpMemDataSet then
    TRpMemDataSet(data).First;
-{$ENDIF}
-{$IFDEF FPC}
-  if data is TMemDataset then
-   TMemDataSet(data).First;
-{$ENDIF}
  finally
   groupfields.free;
   groupfieldindex.free;
@@ -6840,6 +6883,18 @@ begin
   if datainfoitem.dataset is TIBQuery then
   begin
    if Not EqualParamValuesIBX(TIBQuery(datainfoitem.dataset),DataSource.Dataset) then
+    reopen:=true;
+  end;
+ end;
+{$ENDIF}
+{$IFDEF FPC}
+ // A FireDAC connection of the report is a SQLdb one: its own master link does
+ // not open the query again, as the engine gives the values of the parameters
+ if dtype=rpfiredac then
+ begin
+  if datainfoitem.dataset is TSQLQuery then
+  begin
+   if Not EqualParamValuesS(TSQLQuery(datainfoitem.dataset),DataSource.Dataset) then
     reopen:=true;
   end;
  end;

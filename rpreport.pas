@@ -634,9 +634,17 @@ begin
      begin
       if subrep.ReOpenOnPrint then
       begin
-       Datainfo.Items[index].Disconnect;
-       UpdateParamsBeforeOpen(index,true);
-       Datainfo.Items[index].Connect(DatabaseInfo,params);
+       if Datainfo.Items[index].IsDetailOfReadUnion(DatabaseInfo) then
+       begin
+        UpdateParamsBeforeOpen(index,true);
+        Datainfo.Items[index].Dataset.First;
+       end
+       else
+       begin
+        Datainfo.Items[index].Disconnect;
+        UpdateParamsBeforeOpen(index,true);
+        Datainfo.Items[index].Connect(DatabaseInfo,params);
+       end;
       end
      end;
     end;

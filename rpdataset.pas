@@ -27,7 +27,7 @@ interface
 
 uses Sysutils,Classes,
 {$IFDEF FPC}
- memds, bufdataset,
+ memds, bufdataset, Variants, dbconst, fpexprpars,
 {$ENDIF}
 {$IFDEF USERPFDMEM}
  FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Stan.Param, FireDAC.Stan.Error,
@@ -52,9 +52,40 @@ type
   TRpMemDataSet = TFDMemTable;
 {$ELSE}
  {$IFDEF FPC}
+  // TBufDataset has no master/detail: MasterSource and MasterFields work as
+  // those of TClientDataSet. The detail shows only the records whose first
+  // fields of IndexFieldNames have the values of the master fields.
   TRpMemDataSet = class(TBufDataset)
+  private
+    FMasterLink: TMasterDataLink;
+    FLinked: Boolean;
+    FDetailFields: TList;
+    FMasterValues: array of Variant;
+    FTextFilter: TFPExpressionParser;
+    function IsFiltering: Boolean;
+    procedure CreateTextFilter(const AFilter: string);
+    function IsTextFilterRecord: Boolean;
+    function GetMasterSource: TDataSource;
+    procedure SetMasterSource(Value: TDataSource);
+    function GetMasterFields: string;
+    procedure SetMasterFields(const Value: string);
+    procedure MasterChanged(Sender: TObject);
+    procedure MasterDisabled(Sender: TObject);
+    procedure UnlinkMaster;
+    function IsDetailRecord: Boolean;
   protected
     procedure LoadBlobIntoBuffer(FieldDef: TFieldDef; ABlobBuf: PBufBlobField); override;
+    procedure DoFilterRecord(out Acceptable: Boolean); override;
+    procedure DoAfterOpen; override;
+    procedure InternalClose; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    // Shows only the records of the filter ('' all of them), that may have
+    // Unicode text fields, which Filter does not support
+    procedure SetRecordFilter(const AFilter: string);
+    property MasterSource: TDataSource read GetMasterSource write SetMasterSource;
+    property MasterFields: string read GetMasterFields write SetMasterFields;
   end;
  {$ELSE}
   TRpMemDataSet = TClientDataSet;
@@ -86,6 +117,235 @@ implementation
 procedure TRpMemDataSet.LoadBlobIntoBuffer(FieldDef: TFieldDef; ABlobBuf: PBufBlobField);
 begin
   // Blobs in TRpMemDataSet reside in memory buffers; no external loading needed
+end;
+
+constructor TRpMemDataSet.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FDetailFields := TList.Create;
+  FMasterLink := TMasterDataLink.Create(Self);
+  FMasterLink.OnMasterChange := MasterChanged;
+  FMasterLink.OnMasterDisable := MasterDisabled;
+end;
+
+destructor TRpMemDataSet.Destroy;
+begin
+  if Assigned(FMasterLink) then
+  begin
+    FMasterLink.OnMasterChange := nil;
+    FMasterLink.OnMasterDisable := nil;
+  end;
+  FreeAndNil(FMasterLink);
+  inherited Destroy;
+  FreeAndNil(FDetailFields);
+  FreeAndNil(FTextFilter);
+end;
+
+function TRpMemDataSet.GetMasterSource: TDataSource;
+begin
+  Result := FMasterLink.DataSource;
+end;
+
+procedure TRpMemDataSet.SetMasterSource(Value: TDataSource);
+begin
+  if IsLinkedTo(Value) then
+    DatabaseError(SErrCircularDataSourceReferenceNotAllowed, Self);
+  FMasterLink.DataSource := Value;
+end;
+
+function TRpMemDataSet.GetMasterFields: string;
+begin
+  Result := FMasterLink.FieldNames;
+end;
+
+procedure TRpMemDataSet.SetMasterFields(const Value: string);
+begin
+  FMasterLink.FieldNames := Value;
+end;
+
+procedure TRpMemDataSet.UnlinkMaster;
+begin
+  FLinked := False;
+  if Assigned(FDetailFields) then
+    FDetailFields.Clear;
+  SetLength(FMasterValues, 0);
+end;
+
+procedure TRpMemDataSet.MasterChanged(Sender: TObject);
+var
+  LValues: array of Variant;
+  LChanged: Boolean;
+  LPos, i: Integer;
+begin
+  if not Active then
+    exit;
+  CheckBrowseMode;
+  SetLength(LValues, FMasterLink.Fields.Count);
+  for i := 0 to FMasterLink.Fields.Count - 1 do
+    LValues[i] := TField(FMasterLink.Fields[i]).AsVariant;
+  // The same master values: the detail stays where it is, as TClientDataSet
+  LChanged := (not FLinked) or (Length(LValues) <> Length(FMasterValues));
+  for i := 0 to High(LValues) do
+  begin
+    if LChanged then
+      break;
+    LChanged := (VarIsNull(LValues[i]) <> VarIsNull(FMasterValues[i])) or
+      ((not VarIsNull(LValues[i])) and (LValues[i] <> FMasterValues[i]));
+  end;
+  if not LChanged then
+    exit;
+  FLinked := False;
+  // The fields of the index, as many as master fields
+  FDetailFields.Clear;
+  LPos := 1;
+  while (FDetailFields.Count < Length(LValues)) and (LPos <= Length(IndexFieldNames)) do
+    FDetailFields.Add(FieldByName(ExtractFieldName(IndexFieldNames, LPos)));
+  if FDetailFields.Count < Length(LValues) then
+    DatabaseErrorFmt('The index (%s) has fewer fields than the master fields (%s)',
+      [IndexFieldNames, MasterFields], Self);
+  SetLength(FMasterValues, Length(LValues));
+  for i := 0 to High(LValues) do
+    FMasterValues[i] := LValues[i];
+  FLinked := True;
+  if not Filtered then
+    Filtered := True;
+  First;
+end;
+
+procedure TRpMemDataSet.MasterDisabled(Sender: TObject);
+begin
+  if not FLinked then
+    exit;
+  UnlinkMaster;
+  Filtered := IsFiltering;
+  if Active then
+    First;
+end;
+
+function TRpMemDataSet.IsFiltering: Boolean;
+begin
+  Result := FLinked or (Length(Filter) > 0) or Assigned(FTextFilter) or
+    Assigned(OnFilterRecord);
+end;
+
+procedure TRpMemDataSet.SetRecordFilter(const AFilter: string);
+var
+  LUnicode: Boolean;
+  i: Integer;
+begin
+  Filtered := False;
+  Filter := '';
+  FreeAndNil(FTextFilter);
+  if Length(AFilter) > 0 then
+  begin
+    try
+      Filter := AFilter;
+    except
+      LUnicode := False;
+      for i := 0 to Fields.Count - 1 do
+        if Fields[i].DataType in [ftWideString, ftFixedWideChar, ftWideMemo] then
+          LUnicode := True;
+      if not LUnicode then
+        raise;
+      CreateTextFilter(AFilter);
+    end;
+  end;
+  Filtered := IsFiltering;
+  if Active then
+    First;
+end;
+
+procedure TRpMemDataSet.CreateTextFilter(const AFilter: string);
+var
+  LFilter: TFPExpressionParser;
+  i: Integer;
+begin
+  LFilter := TFPExpressionParser.Create(nil);
+  try
+    for i := 0 to Fields.Count - 1 do
+      if IsValidIdent(Fields[i].FieldName) then
+        case Fields[i].DataType of
+          ftString, ftFixedChar, ftWideString, ftFixedWideChar, ftMemo, ftWideMemo, ftGuid:
+            LFilter.Identifiers.AddStringVariable(Fields[i].FieldName, '');
+          ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc:
+            LFilter.Identifiers.AddIntegerVariable(Fields[i].FieldName, 0);
+          ftFloat, ftCurrency, ftBCD, ftFMTBcd:
+            LFilter.Identifiers.AddFloatVariable(Fields[i].FieldName, 0);
+          ftBoolean:
+            LFilter.Identifiers.AddBooleanVariable(Fields[i].FieldName, False);
+          ftDate, ftTime, ftDateTime, ftTimeStamp:
+            LFilter.Identifiers.AddDateTimeVariable(Fields[i].FieldName, 0);
+        end;
+    LFilter.Expression := AFilter;
+    if LFilter.ResultType <> rtBoolean then
+      DatabaseError(AFilter, Self);
+  except
+    LFilter.Free;
+    raise;
+  end;
+  FTextFilter := LFilter;
+end;
+
+function TRpMemDataSet.IsTextFilterRecord: Boolean;
+var
+  LDef: TFPExprIdentifierDef;
+  LField: TField;
+  i: Integer;
+begin
+  for i := 0 to FTextFilter.Identifiers.Count - 1 do
+  begin
+    LDef := FTextFilter.Identifiers[i];
+    LField := FieldByName(LDef.Name);
+    case LDef.ResultType of
+      rtString: LDef.AsString := LField.AsString;
+      rtInteger: LDef.AsInteger := LField.AsLargeInt;
+      rtFloat: LDef.AsFloat := LField.AsFloat;
+      rtBoolean: LDef.AsBoolean := LField.AsBoolean;
+      rtDateTime: LDef.AsDateTime := LField.AsDateTime;
+    end;
+  end;
+  Result := FTextFilter.AsBoolean;
+end;
+
+function TRpMemDataSet.IsDetailRecord: Boolean;
+var
+  LValue: Variant;
+  i: Integer;
+begin
+  Result := True;
+  for i := 0 to FDetailFields.Count - 1 do
+  begin
+    LValue := TField(FDetailFields[i]).AsVariant;
+    if VarIsNull(LValue) or VarIsNull(FMasterValues[i]) then
+      Result := VarIsNull(LValue) and VarIsNull(FMasterValues[i])
+    else
+      Result := LValue = FMasterValues[i];
+    if not Result then
+      break;
+  end;
+end;
+
+procedure TRpMemDataSet.DoFilterRecord(out Acceptable: Boolean);
+begin
+  inherited DoFilterRecord(Acceptable);
+  if Acceptable and FLinked then
+    Acceptable := IsDetailRecord;
+  if Acceptable and Assigned(FTextFilter) then
+    Acceptable := IsTextFilterRecord;
+end;
+
+procedure TRpMemDataSet.DoAfterOpen;
+begin
+  inherited DoAfterOpen;
+  if FMasterLink.Active and (FMasterLink.Fields.Count > 0) then
+    MasterChanged(FMasterLink);
+end;
+
+procedure TRpMemDataSet.InternalClose;
+begin
+  // The fields are freed: they are looked for again in the next open
+  UnlinkMaster;
+  inherited InternalClose;
 end;
 {$ENDIF}
 

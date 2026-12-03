@@ -260,6 +260,18 @@ begin
   end;
 end;
 
+// RowState of a row: 1 the original values of a modified record, 2 deleted
+// (4 new, 8 the new values of a modified record)
+function RpMidasIsOldRow(ANames, AValues: TStringList): Boolean;
+var
+  k: Integer;
+begin
+  Result := False;
+  for k := 0 to ANames.Count - 1 do
+    if SameText(ANames[k], 'RowState') then
+      Result := (StrToIntDef(AValues[k], 0) and 3) <> 0;
+end;
+
 // ---------- type mapping (read) ------------------------------------------
 // Returns the TFieldType; ASize gets the char size for string/memo types.
 function RpMidasTypeToField(const AType, ASubType: string; AWidth: Integer;
@@ -680,6 +692,13 @@ begin
         inner := Copy(xml, p + Length('<ROW'), tagEnd - (p + Length('<ROW')));
         names.Clear; values.Clear;
         RpMidasParseAttrs(inner, names, values);
+        // The change log of TClientDataSet: the deleted records and the ones
+        // that were modified (their new values are another row) are not data
+        if RpMidasIsOldRow(names, values) then
+        begin
+          p := tagEnd + 1;
+          Continue;
+        end;
         mem.Append;
         try
           for k := 0 to names.Count - 1 do
