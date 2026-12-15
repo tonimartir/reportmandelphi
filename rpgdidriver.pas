@@ -277,7 +277,7 @@ function PrintReport(report: TRpReport; Caption: string; progress: boolean;
 function ExportReportToPDF(report: TRpReport; Caption: string;
   progress: boolean; allpages: boolean; frompage, topage, copies: integer;
   showprintdialog: boolean; filename: string; compressed: boolean;
-  collate: boolean;PDFConformance: TPDFConformance): boolean;
+  collate: boolean;PDFConformance: TPDFConformance = SetPDFDefault): boolean;
 function ExportReportToPDFMetaStream(report: TRpReport; Caption: string;
   progress: boolean; allpages: boolean; frompage, topage, copies: integer;
   showprintdialog: boolean; Stream: TStream; compressed: boolean;
