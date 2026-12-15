@@ -1464,7 +1464,6 @@ var
   needed:DWord;
   printererror:boolean;
   laste:integer;
-  asize:LONG;
 begin
  if printer.Printers.count<1 then
   exit;
@@ -1482,25 +1481,13 @@ begin
   exit;
 
 
-  if (Printer.Printing) then
-  begin
-   PrinterName := Format('%s', [Device]);
-   if not OpenPrinter(PChar(PrinterName), FPrinterHandle, nil) then
-     RaiseLastOSError;
-   asize:=DocumentProperties(0,FPrinterHandle,PChar(Device),nil,nil,0);
-   //pdevmode:=@adevmode;
-   if asize>0 then
-   begin
-    DeviceMode:=GlobalAlloc(0,asize);
-    GlobalLock(DeviceMode);
-   end;
- end
- else
- begin
-  GlobalLock(DeviceMode);
- end;
-
+ // Work on TPrinter's own DEVMODE, also while printing. A new buffer from
+ // GlobalAlloc is not initialized (dmSize, dmDriverExtra and the driver data
+ // are garbage) and passing it to DocumentProperties or ResetDC can crash
+ // winspool.drv; it was also never freed.
  PDevMode := GlobalLock(DeviceMode);
+ if PDevMode=nil then
+  exit;
  try
   // Custom page size, warning not all drivers supports it
   // especially Windows NT drivers
@@ -1621,22 +1608,16 @@ begin
    PDevMode.dmFields:=PDevMode.dmFields or dm_duplex;
    PDevMode.dmDuplex:=apapersize.duplex;
   end;
+  // While printing, ResetDC on the printer device context applies the new
+  // paper from the next page on. No DocumentProperties call here: the handle
+  // it got was already closed when a form had to be searched or created.
+  if printer.Printing then
+   ResetDC(Printer.Handle,PDevMode^);
  finally
   GlobalUnLock(DeviceMode);
  end;
  if not printer.Printing then
- begin
-//  DocumentProperties(0,Printer.Handle,Device, PDevMode^,
-//        PDevMode^, DM_MODIFY);
   RpSetPrinter(Device, Driver, Port, DeviceMode);
- end
- else
- begin
-  DocumentProperties(0,FPrinterHandle,PChar(Device), PDevMode^,
-        PDevMode^, DM_MODIFY);
-  ResetDC(Printer.Handle,PDevMode^);
-
- end;
 end;
 
 
@@ -2046,7 +2027,6 @@ begin
  end;
 end;
   *)
-{$IFDEF DELPHI2009UP}
 (*procedure SetPrinterOrientation(landscape:boolean);
 var
   Device, Driver, Port: array[0..1023] of char;
@@ -2138,13 +2118,16 @@ begin
  RpGetPrinter(Device, Driver, Port, DeviceMode);
  if DeviceMode=0 then
   exit;
- //if not OpenPrinter(Device,nhan, nil) then
- //   RaiseLastOSError;
+ // Printer.Handle is the device context of the job: ResetDC needs it.
+ // Never pass it to DocumentProperties, that expects a handle from
+ // OpenPrinter (an access violation in winspool.drv since the Windows 11
+ // updates KB5083631 and KB5089549).
  nhan:=Printer.Handle;
 
  PDevMode := GlobalLock(DeviceMode);
  try
-  pDevMode^.dmFields:= DM_ORIENTATION;
+  // Add the flag, keep paper, copies, collation... already selected
+  pDevMode^.dmFields:=pDevMode^.dmFields or DM_ORIENTATION;
   if (landscape) then
   begin
    pDevMode^.dmOrientation:=DMORIENT_LANDSCAPE;
@@ -2161,49 +2144,10 @@ begin
   GlobalUnLock(DeviceMode);
  end
 end;
-
-{$ELSE}
-procedure SetPrinterOrientation(landscape:boolean);
-var
- DeviceMode: THandle;
- Device, Driver, Port: array[0..1023] of char;
- pdevmode:^DEVMODE;
- asize:integer;
- buf:PChar;
- FPrinterHandle:THandle;
- cadenaimp:string;
-begin
- Printer.GetPrinter(Device, Driver, Port, DeviceMode);
- cadenaimp:=Device;
- buf:=Pchar(cadenaimp);
- if OpenPrinter(buf,fprinterhandle,nil) then
- begin
-   pdevmode:=nil;
-   asize:=DocumentProperties(0,fprinterhandle,Device,pdevmode^,pdevmode^,0);
-   pdevmode:=AllocMem(sizeof(asize));
-   try
-    if asize>0 then
-    begin
-     FreeMem(pdevmode);
-     pdevmode:=AllocMem(asize);
-     if IDOK=DocumentProperties(0,fprinterhandle,Device,pdevmode^,pdevmode^,DM_OUT_BUFFER) then
-     begin
-      PDevMode.dmFields:=dm_Orientation;
-      if landscape then
-       PDevMode.dmOrientation := 2
-      else
-       PDevMode.dmOrientation := 1;
-      DocumentProperties(0,Printer.Handle,Device, PDevMode^,
-          PDevMode^, DM_MODIFY);
-      ResetDC(Printer.Handle,PDevMode^);
-     end;
-    end;
-   finally
-     FreeMem(pdevmode);
-   end;
- end;
-end;
-{$ENDIF}
+// The previous version for compilers older than Delphi 2009 passed
+// Printer.Handle (a device context) to DocumentProperties and started from
+// the default DEVMODE of the driver, losing the paper and copies selected.
+// The procedure above is now used by every compiler.
 
 
 
@@ -2215,8 +2159,6 @@ var
   DeviceMode: THandle;
   PDevmode:^TDevicemode;
   printererror:boolean;
-  PrinterHandle:THandle;
-  asize:LONG;
 begin
  if printer.Printers.count<1 then
   exit;
@@ -2236,38 +2178,25 @@ begin
   printererror:=true;
  if printererror then
   exit;
- PDevMode:=nil;
- if (Printer.Printing) then
- begin
-   OpenPrinter (PChar(Device), PrinterHandle, Nil);
-   asize:=DocumentProperties(0,PrinterHandle,PChar(Device),nil,nil,0);
-   //pdevmode:=@adevmode;
-   if asize>0 then
-   begin
-    DeviceMode:=GlobalAlloc(GHND,asize);
-    pdevmode:=GlobalLock(DeviceMode);
-   end;
- end
- else
- begin
-  PDevMode := GlobalLock(DeviceMode);
- end;
+ // Work on TPrinter's own DEVMODE, also while printing. The previous code
+ // used a zero filled buffer (dmSize=0) while printing, passed it unlocked to
+ // DocumentProperties and gave ResetDC the handle of OpenPrinter instead of
+ // the device context, so the change was never applied (and both the handle
+ // and the buffer leaked).
+ PDevMode := GlobalLock(DeviceMode);
+ if PDevMode=nil then
+  exit;
  try
   PDevMode.dmFields:=PDevMode.dmFields or dm_copies;
   PDevMode.dmCopies  := copies;
+  // While printing, ResetDC applies it from the next page on
+  if printer.Printing then
+   ResetDC(Printer.Handle,PDevMode^);
  finally
   GlobalUnLock(DeviceMode);
  end;
  if not printer.Printing then
- begin
-  RpSetPrinter(Device, Driver, Port, DeviceMode)
- end
- else
- begin
-  DocumentProperties(0,PrinterHandle,PChar(Device), PDevMode^,
-        PDevMode^, DM_MODIFY);
-  ResetDC(PrinterHandle,PDevMode^);
- end;
+  RpSetPrinter(Device, Driver, Port, DeviceMode);
 end;
 
 
@@ -2277,8 +2206,6 @@ var
   DeviceMode: THandle;
   PDevmode:^TDevicemode;
   printererror:boolean;
-    PrinterHandle:THandle;
-  asize:LONG;
 begin
  if printer.Printers.count<1 then
   exit;
@@ -2293,41 +2220,24 @@ begin
   printererror:=true;
  if printererror then
   exit;
- PDevMode:=nil;
-   if (Printer.Printing) then
- begin
-   OpenPrinter (PChar(Device), PrinterHandle, Nil);
-   asize:=DocumentProperties(0,PrinterHandle,PChar(Device),nil,nil,0);
-   //pdevmode:=@adevmode;
-   if asize>0 then
-   begin
-    DeviceMode:=GlobalAlloc(GHND,asize);
-    pdevmode:=GlobalLock(DeviceMode);
-   end;
- end
- else
- begin
-  PDevMode := GlobalLock(DeviceMode);
- end;
+ // Same as SetPrinterCopies: TPrinter's own DEVMODE, and ResetDC with the
+ // device context while printing
+ PDevMode := GlobalLock(DeviceMode);
+ if PDevMode=nil then
+  exit;
  try
   PDevMode.dmFields:=PDevMode.dmFields or dm_collate;
   if collation then
   PDevMode.dmCollate:=DMCOLLATE_TRUE
    else
   PDevMode.dmCollate:=DMCOLLATE_FALSE;
+  if printer.Printing then
+   ResetDC(Printer.Handle,PDevMode^);
  finally
   GlobalUnLock(DeviceMode);
  end;
  if not printer.Printing then
- begin
-  RpSetPrinter(Device, Driver, Port, DeviceMode)
- end
- else
- begin
-  DocumentProperties(0,PrinterHandle,PChar(Device), PDevMode^,
-        PDevMode^, DM_MODIFY);
-  ResetDC(PrinterHandle,PDevMode^);
- end;
+  RpSetPrinter(Device, Driver, Port, DeviceMode);
 end;
 
 

@@ -471,6 +471,10 @@ begin
    // Creates the excel file
    Excel:=CreateOleObject('excel.application');
    Excel.Visible:=Visible;
+   // No compatibility check or "file already exists" dialogs: unattended
+   // exports (for example at the end of a cash register shift) must not stop
+   // waiting for an answer
+   Excel.DisplayAlerts:=false;
    wb:=Excel.Workbooks.Add;
    shcount:=1;
    sh:=wb.Worksheets.item[shcount];
