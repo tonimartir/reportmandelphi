@@ -60,6 +60,19 @@
 {$IFNDEF WIN64}
 {$DEFINE USEBDE}
 {$ENDIF}
+// Since Delphi XE7 (CompilerVersion 28) the BDE is no longer installed with
+// the IDE (it is a separate download), so dbtables is not available by
+// default: use the BDE only when the project defines BDE. Release builds
+// (REPMANRELEASE) keep it, as before.
+{$IFNDEF FPC}
+ {$IF CompilerVersion >= 28.0}
+  {$IFNDEF BDE}
+   {$IFNDEF REPMANRELEASE}
+    {$UNDEF USEBDE}
+   {$ENDIF}
+  {$ENDIF}
+ {$IFEND}
+{$ENDIF}
 
 
 // Delphi 2009

@@ -55,16 +55,21 @@ interface
 {$I rpconf.inc}
 
 uses
-  Windows, Classes, ExtCtrls, Graphics, SysUtils,
+  Windows, Classes, ExtCtrls, Graphics,
 {$IFDEF VCLNOTATION}
   Vcl.Imaging.jpeg,
 {$ENDIF}
 {$IFNDEF VCLNOTATION}
   jpeg,
 {$ENDIF}
-  rpgraphiccompression, rpgraphicstrings, rpgraphiccolor;
+{$IFDEF WIN32}
+  rpgraphiccompression, rpgraphicstrings, rpgraphiccolor,
+{$ENDIF}
+  SysUtils;
 
+{$IFDEF WIN32}
 type
+
   TCardinalArray = array of Cardinal;
   TByteArray = array of Byte;
   TFloatArray = array of Single;
@@ -477,10 +482,14 @@ procedure Stretch(NewWidth, NewHeight: Cardinal; Filter: TResamplingFilter; Radi
 
 var
   FileFormatList: TFileFormatList;
-  
+
 //----------------------------------------------------------------------------------------------------------------------
 
+{$ENDIF}
+
 implementation
+
+{$IFDEF WIN32}
 
 uses
   Consts, Math, rpzlib77;
@@ -8171,5 +8180,6 @@ finalization
 
     Free;
   end;
+{$ENDIF}
 end.
 
