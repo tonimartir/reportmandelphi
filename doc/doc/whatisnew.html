@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Release notes and version history - Report Manager Docs</title>
-<meta name="description" content="Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.24, and the full version history.">
+<meta name="description" content="Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.25, and the full version history.">
 <link rel="canonical" href="https://reportman.es/doc/whatisnew.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -252,6 +252,65 @@
       <li>It is a <b>preview</b>: the API may still change before the final 4.1.0, so pin the exact
         version you install if you build on it now. The installable 4.0 release, with the Windows,
         Linux and macOS designers, is the one below.</li>
+    </ul>
+
+    <p>Version 4.0.25 (December 2026)</p>
+    <ul>
+      <li><b>HTML texts</b> print much more of the HTML, the same in the Delphi, Lazarus
+        and .NET engines (and in the JavaScript one, from its next preview), in the PDF, the
+        preview and the printer:
+        <ul>
+          <li>lists, headings, links, tables and the colors, sizes and fonts of CSS;</li>
+          <li>the color behind a text (<code>background-color</code>,
+            <code>&lt;mark&gt;</code>), and the underline and the strikeout in the color of
+            their text;</li>
+          <li>the alignment of each paragraph (<code>text-align</code>, <code>align</code>,
+            <code>&lt;center&gt;</code>);</li>
+          <li><code>{{expression}}</code> prints the value of a field as it is, with its
+            <code>&lt;</code> and <code>&amp;</code>, and the new
+            <code>{{{expression}}}</code> prints a field that is HTML. <b>A report that
+            prints with two braces a field with HTML tags in its data has to use
+            three</b>; nothing changes for the other fields, nor for the ones joined with
+            <code>+</code>: <a href="htmlformat.html">HTML format in texts</a>.</li>
+        </ul></li>
+      <li><b>The letters a font does not have</b>: Arabic in italics came out as other
+        letters, or blank, with fonts such as Arial, and Japanese or Hindi in an HTML text
+        as other letters, or stopped the PDF. The words of an Arabic or Hebrew phrase with
+        a part in bold keep their order.</li>
+      <li><b>Generate with AI</b>: the local schemas of the copilot can be written by the
+        AI, which looks at the tables of your database for the subject you ask for
+        (<i>sales, purchases&hellip;</i>), with your approval of the result. What you had
+        written is kept.</li>
+      <li><b>Connections of this computer</b>: the ones of Reportman AI and of the .NET
+        designer are listed in the Delphi and Lazarus designers and open with one of their
+        drivers, and saving the connections file changes only what you changed.</li>
+      <li><b>Barcodes</b>: Code 128 chooses the shortest symbol and mixes its three code
+        sets, and Code 93, MSI, PostNet, PDF417 and the rotated QR now read back in every
+        case.</li>
+      <li><b>PDF</b>: smaller files with embedded fonts on Linux and macOS (the ones of
+        Chinese, Japanese and Korean above all), and PDF/A without warnings in veraPDF. The
+        opaque background of a text is behind it, not a little below.</li>
+      <li><b>Printing</b>: landscape reports use the margins of the landscape page, and
+        justified texts are at their height on printers with a different resolution in
+        each direction.</li>
+      <li><b>FireDAC</b>: the ranges and the master fields of the tables of a report that
+        comes from the BDE work as they did, and a dataset that is not opened on start
+        knows its fields.</li>
+      <li><b>Unions</b>: a grouped union keeps the first of two dates or two images
+        (adding two dates gave the year 2152), a parallel union keeps the rows of the second
+        dataset, and master/detail reports with in-memory datasets print the same lines in
+        Delphi and in Lazarus.</li>
+      <li><b>Reports in XML</b>: new reports are saved in XML, the format every engine
+        reads, and saving in XML no longer loses texts in other alphabets, error messages,
+        series colors or drawer actions. <code>reptotxt -xml</code> converts the old ones,
+        one or a whole folder. A report saved in Lazarus opens in Delphi with its long
+        texts.</li>
+      <li>Three new sample reports: a union of two lists, the sales of two years side by
+        side, and a promissory note printed on the form of the bank.</li>
+      <li>Fixes: integers above 32 bits, <code>ROUND</code> of very large numbers,
+        <code>LOADFILE</code>, <code>CHTTOCHS</code>, the standard input of the command
+        line tools, an access violation when the orientation of some printers was set, and
+        the ADO connection dialog hidden behind the new report wizard.</li>
     </ul>
 
     <p>Version 4.0.24 (November 2026)</p>

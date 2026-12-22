@@ -470,7 +470,7 @@
   },
   "/doc/whatisnew.html": {
     "title": "Release notes and version history",
-    "desc": "Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.24, and the full version history."
+    "desc": "Release notes: the 4.1.0 preview with the JavaScript engine and the web designer for Node.js, version 4.0.25, and the full version history."
   },
   "/tutorial/dropping.html": {
     "title": "Tutorial: dropping labels and fields",
