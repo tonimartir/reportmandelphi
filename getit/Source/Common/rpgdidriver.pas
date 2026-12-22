@@ -172,6 +172,8 @@ type
     procedure DrawGlyphRuns(Canvas: TCanvas; const linfo: TRpLineInfo;
       const allPixPos, allDx: TArray<Integer>; nposy: integer; aintdpix, aintdpiy: integer;
       BaseFontStyle: integer);
+    procedure DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
+      const allPixPos, allDx: TArray<Integer>; nposy, aintdpiy, BaseFontStyle: integer);
     procedure TextRectJustifyGlyphs(Canvas: TCanvas; const ARect: TRect; Text: WideString;
       const larray: TRpLineInfoArray; Alignment: integer; posy: integer;
       aintdpix, aintdpiy: integer; RightToLeft: Boolean = False);
@@ -277,7 +279,7 @@ function PrintReport(report: TRpReport; Caption: string; progress: boolean;
 function ExportReportToPDF(report: TRpReport; Caption: string;
   progress: boolean; allpages: boolean; frompage, topage, copies: integer;
   showprintdialog: boolean; filename: string; compressed: boolean;
-  collate: boolean;PDFConformance: TPDFConformance): boolean;
+  collate: boolean;PDFConformance: TPDFConformance = SetPDFDefault): boolean;
 function ExportReportToPDFMetaStream(report: TRpReport; Caption: string;
   progress: boolean; allpages: boolean; frompage, topage, copies: integer;
   showprintdialog: boolean; Stream: TStream; compressed: boolean;
@@ -754,7 +756,11 @@ begin
   if toprinter then
   begin
     if metafilepage.UpdatedPageSize then
-      DoNewPage(metafilepage.Orientation, metafilepage.PageSizeQt)
+    begin
+      DoNewPage(metafilepage.Orientation, metafilepage.PageSizeQt);
+      // The margins of the printer depend on the paper
+      pagemargins := GetPageMarginsTWIPS;
+    end
     else
       Printer.NewPage;
   end
@@ -968,7 +974,8 @@ begin
         Canvas.Font.Style := CLXIntegerToFontStyle(obj.FontStyle);
         Canvas.Font.Size := obj.FontSize;
         try
-          if obj.FontRotation <> 0 then
+          // An HTML text turns as a whole (TextRectHtml), not with its font
+          if (obj.FontRotation <> 0) and (not obj.IsHtml) then
           begin
             oldhandle := Canvas.Font.handle;
             // Find rotated font
@@ -1014,7 +1021,7 @@ begin
              end;
              TextRectHtml(Canvas, rec, astring, obj.Alignment, obj.CutText,
                obj.WordWrap, obj.FontRotation, obj.FontStyle, drawbackground,
-               CLXColorToVCLColor(obj.BackColor));
+               CLXColorToVCLColor(obj.BackColor), true, obj.RightToLeft);
           end
           else
           if (UseExactPdfText and (obj.FontRotation = 0) and
@@ -1053,7 +1060,7 @@ begin
           begin
             astring := page.GetText(obj);
             rec.Left := Round(posx / dpix * TWIPS_PER_INCHESS);
-            rec.Top := Round(posy / dpix * TWIPS_PER_INCHESS);
+            rec.Top := Round(posy / dpiy * TWIPS_PER_INCHESS);
             rec.Right := rec.Left + obj.Width;
             rec.Bottom := rec.Top + obj.Height;
             if ((obj.Transparent) and (not selected)) then
@@ -1843,6 +1850,82 @@ begin
   allDx[glyphCount - 1] := Round(linfo.Glyphs[glyphCount - 1].XAdvance * aintdpix / 1440);
 end;
 
+// Paints the colors behind the texts of an HTML line before its glyphs: one
+// rectangle for each stretch with the same color, blanks included, as high as the
+// letters of its fonts over the baseline (TRpPDFCanvas.TextBackgrounds)
+procedure TRpGDIDriver.DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
+  const allPixPos, allDx: TArray<Integer>; nposy, aintdpiy, BaseFontStyle: integer);
+var
+  i, first, baseline: integer;
+  found: boolean;
+  origFont: TFont;
+  tm: TTextMetric;
+  rect: TRect;
+  brush: HBRUSH;
+  fontStyle: TFontStyles;
+  glyphStyle: integer;
+begin
+  found := false;
+  for i := 0 to High(linfo.Glyphs) do
+    found := found or linfo.Glyphs[i].HasBackColor;
+  if not found then
+    exit;
+  origFont := TFont.Create;
+  try
+    origFont.Assign(Canvas.Font);
+    // The baseline of the line, as DrawGlyphRuns takes it
+    GetTextMetrics(Canvas.Handle, tm);
+    baseline := Round(nposy * aintdpiy / 1440) + tm.tmAscent;
+    i := 0;
+    while i <= High(linfo.Glyphs) do
+    begin
+      first := i;
+      rect.Left := allPixPos[i];
+      rect.Right := rect.Left;
+      rect.Top := baseline;
+      rect.Bottom := baseline;
+      while (i <= High(linfo.Glyphs)) and
+        (linfo.Glyphs[i].HasBackColor = linfo.Glyphs[first].HasBackColor) and
+        (linfo.Glyphs[i].BackColor = linfo.Glyphs[first].BackColor) do
+      begin
+        rect.Right := allPixPos[i] + allDx[i];
+        if linfo.Glyphs[i].HasBackColor then
+        begin
+          fontStyle := [];
+          glyphStyle := GlyphFontStyle(linfo.Glyphs[i], BaseFontStyle);
+          if (glyphStyle and 1) > 0 then
+            Include(fontStyle, fsBold);
+          if (glyphStyle and 2) > 0 then
+            Include(fontStyle, fsItalic);
+          Canvas.Font.Style := fontStyle;
+          if linfo.Glyphs[i].FontFamily <> '' then
+            Canvas.Font.Name := linfo.Glyphs[i].FontFamily
+          else
+            Canvas.Font.Name := origFont.Name;
+          if linfo.Glyphs[i].HasFontSize then
+            Canvas.Font.Size := Round(linfo.Glyphs[i].FontSize)
+          else
+            Canvas.Font.Size := origFont.Size;
+          GetTextMetrics(Canvas.Handle, tm);
+          rect.Top := Min(rect.Top, baseline - tm.tmAscent);
+          rect.Bottom := Max(rect.Bottom, baseline + tm.tmDescent);
+        end;
+        Inc(i);
+      end;
+      if linfo.Glyphs[first].HasBackColor then
+      begin
+        // The colors of the report are BGR, as a COLORREF
+        brush := CreateSolidBrush(COLORREF(linfo.Glyphs[first].BackColor));
+        windows.FillRect(Canvas.Handle, rect, brush);
+        DeleteObject(brush);
+      end;
+    end;
+    Canvas.Font.Assign(origFont);
+  finally
+    origFont.Free;
+  end;
+end;
+
 // Draws the glyphs of a shaped line with ExtTextOutW (ETO_GLYPH_INDEX), batching
 // consecutive glyphs into runs while style/family/size/color stay constant.
 // nposy is the line top in twips; per-run ascent differences are compensated so all
@@ -1857,13 +1940,15 @@ var
   k: integer;
   glyphCount: integer;
   runStyle, glyphStyle: Integer;
-  baseBold, baseItalic, baseUnderline, baseStrikeOut: Boolean;
+  baseUnderline, baseStrikeOut: Boolean;
   runGlyphs: array of Word;
   runDx: array of Integer;
   runFontFamily: string;
   runFontSize: Single;
   runColor: Integer;
   runHasColor: Boolean;
+  runHasBackColor: Boolean;
+  origBkMode: Integer;
   origFontName: string;
   origFontSize: Integer;
   origFontColor: TColor;
@@ -1877,6 +1962,12 @@ var
   glyph: Word;
   pixY: Integer;
 
+  // The style of a glyph: the bold and italic of its face, the lines of its text
+  function RunStyleOf(index: integer): Integer;
+  begin
+    Result := GlyphFontStyle(linfo.Glyphs[index], BaseFontStyle) or (linfo.Glyphs[index].Style and 12);
+  end;
+
   // Selects the font of the current run; returns the top of its glyphs in
   // pixels, on the baseline of the line
   function SelectRunFont: Integer;
@@ -1884,9 +1975,9 @@ var
     runTM: TTextMetric;
   begin
     Canvas.Font.Style := [];
-    if baseBold or ((runStyle and 1) > 0) then
+    if (runStyle and 1) > 0 then
       Canvas.Font.Style := Canvas.Font.Style + [fsBold];
-    if baseItalic or ((runStyle and 2) > 0) then
+    if (runStyle and 2) > 0 then
       Canvas.Font.Style := Canvas.Font.Style + [fsItalic];
     if baseUnderline or ((runStyle and 4) > 0) then
       Canvas.Font.Style := Canvas.Font.Style + [fsUnderline];
@@ -1899,6 +1990,11 @@ var
       Canvas.Font.Color := runColor
     else
       Canvas.Font.Color := origFontColor;
+    // The background of the item is not painted over the one of the text
+    if runHasBackColor then
+      SetBkMode(Canvas.Handle, Transparent)
+    else
+      SetBkMode(Canvas.Handle, origBkMode);
     GetTextMetrics(Canvas.Handle, runTM);
     Result := Round(nposy * aintdpiy / 1440) - (runTM.tmAscent - baseAscent);
   end;
@@ -1917,19 +2013,19 @@ begin
   glyphCount := Length(linfo.Glyphs);
   if glyphCount = 0 then
     exit;
-  baseBold := (BaseFontStyle and 1) > 0;
-  baseItalic := (BaseFontStyle and 2) > 0;
   baseUnderline := (BaseFontStyle and 4) > 0;
   baseStrikeOut := (BaseFontStyle and 8) > 0;
 
   origFontName := Canvas.Font.Name;
   origFontSize := Canvas.Font.Size;
   origFontColor := Canvas.Font.Color;
-  runStyle := linfo.Glyphs[0].Style;
+  runStyle := RunStyleOf(0);
   runFontFamily := linfo.Glyphs[0].FontFamily;
   runFontSize := linfo.Glyphs[0].FontSize;
   runColor := linfo.Glyphs[0].Color;
   runHasColor := linfo.Glyphs[0].HasColor;
+  runHasBackColor := linfo.Glyphs[0].HasBackColor;
+  origBkMode := GetBkMode(Canvas.Handle);
   if not linfo.Glyphs[0].HasFontSize then
     runFontSize := origFontSize;
 
@@ -1946,7 +2042,7 @@ begin
 
   for k := 0 to glyphCount - 1 do
   begin
-    glyphStyle := linfo.Glyphs[k].Style;
+    glyphStyle := RunStyleOf(k);
     gFontFamily := linfo.Glyphs[k].FontFamily;
     gFontSize := linfo.Glyphs[k].FontSize;
     if not linfo.Glyphs[k].HasFontSize then
@@ -1957,7 +2053,7 @@ begin
     // If style, font, or color changed, flush the current run
     if (glyphStyle <> runStyle) or (gFontFamily <> runFontFamily) or
        (gFontSize <> runFontSize) or (gColor <> runColor) or
-       (gHasColor <> runHasColor) then
+       (gHasColor <> runHasColor) or (linfo.Glyphs[k].HasBackColor <> runHasBackColor) then
     begin
       FlushRun;
       runStyle := glyphStyle;
@@ -1965,6 +2061,7 @@ begin
       runFontSize := gFontSize;
       runColor := gColor;
       runHasColor := gHasColor;
+      runHasBackColor := linfo.Glyphs[k].HasBackColor;
     end;
 
     // A glyph off its pen position, alone at its offset (YOffset is upwards),
@@ -1999,6 +2096,7 @@ begin
   Canvas.Font.Name := origFontName;
   Canvas.Font.Size := origFontSize;
   Canvas.Font.Color := origFontColor;
+  SetBkMode(Canvas.Handle, origBkMode);
 end;
 
 procedure TRpGDIDriver.TextRectHtml(Canvas: TCanvas; ARect: TRect;
@@ -2007,7 +2105,7 @@ procedure TRpGDIDriver.TextRectHtml(Canvas: TCanvas; ARect: TRect;
   BackColor: TColor; IsHtml: Boolean; RightToLeft: Boolean);
 var
   recsize: TRect;
-  i: integer;
+  i, lineAlign: integer;
   posx, posy: integer;
   singleline: boolean;
   larray: TRpLineInfoArray;
@@ -2023,7 +2121,11 @@ var
   origFontStyle: TFontStyles;
   allPixPos: TArray<Integer>;
   allDx: TArray<Integer>;
+  oldGraphicsMode: integer;
+  rotation_rad: double;
+  xform: TXForm;
 begin
+  oldGraphicsMode := 0;
   savedDC := 0;
   clipRgn := 0;
   try
@@ -2059,6 +2161,20 @@ begin
       savedDC := SaveDC(Canvas.Handle);
       clipRgn := CreateRectRgn(clipRect.Left, clipRect.Top, clipRect.Right, clipRect.Bottom);
       SelectClipRgn(Canvas.Handle, clipRgn);
+    end;
+    if Rotation <> 0 then
+    begin
+      // The whole text turns around its corner, as in the PDF
+      rotation_rad := Rotation / 10 * (2 * PI / 360);
+      xform.eM11 := cos(rotation_rad);
+      xform.eM12 := -sin(rotation_rad) * aintdpiy / aintdpix;
+      xform.eM21 := sin(rotation_rad) * aintdpix / aintdpiy;
+      xform.eM22 := cos(rotation_rad);
+      xform.eDx := Round(ARect.Left * aintdpix / 1440);
+      xform.eDy := Round(ARect.Top * aintdpiy / 1440);
+      oldGraphicsMode := SetGraphicsMode(Canvas.Handle, GM_ADVANCED);
+      SetWorldTransform(Canvas.Handle, xform);
+      ARect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     end;
 
     // Use PDF driver to calculate text extent with IsHtml=true
@@ -2104,9 +2220,10 @@ begin
       posx := ARect.Left;
 
       // Horizontal alignment
-      if ((Alignment AND AlignmentFlags_AlignRight) > 0) then
+      lineAlign := RpLineAlignment(larray[i], Alignment, RightToLeft);
+      if ((lineAlign AND AlignmentFlags_AlignRight) > 0) then
         posx := ARect.Right - larray[i].Width
-      else if (Alignment AND AlignmentFlags_AlignHCenter) > 0 then
+      else if (lineAlign AND AlignmentFlags_AlignHCenter) > 0 then
         posx := ARect.Left + (((ARect.Right - ARect.Left) - larray[i].Width) div 2);
 
       // Draw glyphs grouped by style AND font family AND font size
@@ -2114,8 +2231,10 @@ begin
       // This prevents GDI from re-applying bidi/shaping (which breaks Arabic)
       if Length(larray[i].Glyphs) > 0 then
       begin
-        ComputeGlyphPixPositions(larray[i], Alignment, ARect, aintdpix, allPixPos, allDx);
+        ComputeGlyphPixPositions(larray[i], lineAlign, ARect, aintdpix, allPixPos, allDx);
         nposy := posy + larray[i].TopPos - ascent;
+        if IsHtml then
+          DrawGlyphBackgrounds(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle);
         DrawGlyphRuns(Canvas, larray[i], allPixPos, allDx, nposy, aintdpix, aintdpiy, BaseFontStyle);
       end
       else
@@ -2138,6 +2257,11 @@ begin
     // Restore original font style
     Canvas.Font.Style := origFontStyle;
   finally
+    if oldGraphicsMode <> 0 then
+    begin
+      ModifyWorldTransform(Canvas.Handle, xform, MWT_IDENTITY);
+      SetGraphicsMode(Canvas.Handle, oldGraphicsMode);
+    end;
     if Clipping then
     begin
       RestoreDC(Canvas.Handle, savedDC);
@@ -2544,7 +2668,6 @@ begin
             metafile.papersource, metafile.duplex, pconfig);
       end;
       UpdatePrinterFontList;
-      pagemargins := GetPageMarginsTWIPS;
       // Get the time
       mmfirst := TimeGetTime;
       gdidriver := TRpGDIDriver.Create;
@@ -2603,6 +2726,9 @@ begin
           rpgraphutilsvcl.RpMessageBox(E.Message);
         end;
       end;
+      // The margins of the printer depend on the orientation and on the paper,
+      // both selected above
+      pagemargins := GetPageMarginsTWIPS;
       pagecopies := 1;
       reportcopies := 1;
 
@@ -2674,7 +2800,11 @@ begin
             begin
               apage := metafile.Pages[i];
               if totalcount > 0 then
+              begin
                 gdidriver.NewPage(apage);
+                if apage.UpdatedPageSize then
+                  pagemargins := gdidriver.pagemargins;
+              end;
               Inc(totalcount);
               for j := 0 to apage.ObjectCount - 1 do
               begin

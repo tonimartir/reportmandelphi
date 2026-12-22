@@ -60,20 +60,27 @@ type
     function GetHasColor: Boolean;
   end;
 
+  // The left edge of a run of glyphs in its line and how many it has
+  TGlyphRunPos = record
+    Left: Single;
+    Count: Integer;
+  end;
+
   // --- Estructura para línea de glifos ---
   TGlyphLine = class
   public
     BaselineY: Single;
+    // From left to right
     Glyphs: TList<TGlyphPos>;
+    Runs: TList<TGlyphRunPos>;
     IsRTL: Boolean;
-    LastRunIsLTR:Boolean;
-    LastRunLength:integeR;
-    RunCount:Integer;
     constructor Create(aBaselineY: Single; aIsRTL: Boolean);
     destructor Destroy; override;
+    procedure AddRun(ALeft: Single; ARun: TList<TGlyphPos>);
   end;
 
   TFontFaceCache = class(TDictionary<Pointer, WideString>);
+  TFontFaceKeys = class(TDictionary<Pointer, Cardinal>);
 
   // --- TTextExtentRenderer ---
   TTextExtentRenderer = class(TInterfacedObject, IDWriteTextRenderer)
@@ -83,9 +90,10 @@ type
     FOriginalText:PWideChar;
     FLines: TList<TGlyphLine>;
     FFontFamilyCache: TFontFaceCache;
+    FFaceKeys: TFontFaceKeys;
     FParagraphIsRTL: Boolean;
     FParagraphDirectionDetected: Boolean;
-    function GetLineByBaseline(baselineY: Single; firstRunIsRTL: Boolean): TGlyphLine;
+    function GetLineByBaseline(baselineY: Single): TGlyphLine;
   public
     FontFace: IDWriteFontFace;
     constructor Create(const TextLayout: IDWriteTextLayout;OriginalText:PWideChar);
@@ -143,10 +151,52 @@ type
 
   end;
 
+// Identifies the font file of a face: two faces of a family (Arial and Arial Italic)
+// have different keys, and the instances of a variable font the same one, whose
+// glyphs are the same. 0 when the font has no head table
+function FontFaceKey(const AFace: IDWriteFontFace): Cardinal;
+
 implementation
 
 const
   DIP_TO_TWIPS_FACTOR = 15.0;
+
+function FontFaceKey(const AFace: IDWriteFontFace): Cardinal;
+const
+  HEAD_TABLE_TAG = Cardinal($64616568); // 'head'
+var
+  tableData, tableContext: Pointer;
+  tableSize: Cardinal;
+  exists: BOOL;
+  p: PByte;
+  i: Integer;
+  hash: UInt64;
+begin
+  Result := 0;
+  if AFace = nil then
+    Exit;
+  tableData := nil;
+  tableContext := nil;
+  tableSize := 0;
+  exists := False;
+  if not Succeeded(AFace.TryGetFontTable(HEAD_TABLE_TAG, tableData, tableSize, tableContext, exists)) or
+    (not exists) then
+    Exit;
+  try
+    // FNV-1a of the table, which has the checksum of the whole font
+    hash := 2166136261;
+    p := PByte(tableData);
+    for i := 1 to Integer(tableSize) do
+    begin
+      hash := ((hash xor p^) * 16777619) and $FFFFFFFF;
+      Inc(p);
+    end;
+    hash := ((hash xor (AFace.GetIndex and $FF)) * 16777619) and $FFFFFFFF;
+    Result := Cardinal(hash);
+  finally
+    AFace.ReleaseFontTable(tableContext);
+  end;
+end;
 
 { TGlyphLine }
 
@@ -156,12 +206,41 @@ begin
   BaselineY := aBaselineY;
   IsRTL := aIsRTL;
   Glyphs := TList<TGlyphPos>.Create;
+  Runs := TList<TGlyphRunPos>.Create;
 end;
 
 destructor TGlyphLine.Destroy;
 begin
   Glyphs.Free;
+  Runs.Free;
   inherited;
+end;
+
+// BY THEIR POSITION, NOT IN THE ORDER THEY COME. DirectWrite gives the runs of a line in
+// reading order: of an Arabic phrase inside an English text split in several runs (some
+// words in bold, or in a fallback font), the first word is the one on the right. Added one
+// after another, the words of the phrase came out in the opposite order
+procedure TGlyphLine.AddRun(ALeft: Single; ARun: TList<TGlyphPos>);
+const
+  // Of the sum of the widths of the glyphs of a run, in DIPs
+  TOLERANCE = 0.05;
+var
+  i, index: Integer;
+  run: TGlyphRunPos;
+begin
+  index := 0;
+  i := 0;
+  // A run without width goes after the one in its place in a left to right line
+  while (i < Runs.Count) and ((Runs[i].Left < ALeft - TOLERANCE) or
+    ((not IsRTL) and (Runs[i].Left <= ALeft + TOLERANCE))) do
+  begin
+    index := index + Runs[i].Count;
+    Inc(i);
+  end;
+  run.Left := ALeft;
+  run.Count := ARun.Count;
+  Runs.Insert(i, run);
+  Glyphs.InsertRange(index, ARun.ToArray);
 end;
 
 { TTextExtentRenderer }
@@ -174,6 +253,7 @@ begin
   FGlyphPositions := TList<TGlyphPos>.Create;
   FLines := TList<TGlyphLine>.Create;
   FFontFamilyCache:=TFontFaceCache.Create;
+  FFaceKeys:=TFontFaceKeys.Create;
 end;
 
 destructor TTextExtentRenderer.Destroy;
@@ -185,22 +265,18 @@ begin
     L.Free;
   FLines.Free;
   FFontFamilyCache.Free;
+  FFaceKeys.Free;
   inherited;
 end;
 
-function TTextExtentRenderer.GetLineByBaseline(baselineY: Single; firstRunIsRTL: Boolean): TGlyphLine;
+function TTextExtentRenderer.GetLineByBaseline(baselineY: Single): TGlyphLine;
 var
   L: TGlyphLine;
 begin
   for L in FLines do
     if Abs(L.BaselineY - baselineY) < 0.01 then
-    begin
-      L.RunCount:=L.RunCount+1;
       Exit(L);
-    end;
   Result := TGlyphLine.Create(baselineY, FParagraphIsRTL);
-  Result.LastRunIsLTR:=not firstRunIsRTL;
-  Result.RunCount:=1;
   FLines.Add(Result);
 end;
 
@@ -399,6 +475,8 @@ var
   clusterIndexCount: integer;
   clusterDic: TDictionary<integer,integer>;
   currentCluster:integer;
+  faceKey: Cardinal;
+  left: Single;
 {$IFDEF FPC}
   firstGlyph: Word;
   Offset: DWRITE_GLYPH_OFFSET;
@@ -425,7 +503,12 @@ begin
     FParagraphDirectionDetected := True;
   end;
 
-  Line := GetLineByBaseline(baselineOriginY, runIsRTL);
+  Line := GetLineByBaseline(baselineOriginY);
+  if not FFaceKeys.TryGetValue(Pointer(glyphRun.fontFace), faceKey) then
+  begin
+    faceKey := FontFaceKey(glyphRun.fontFace);
+    FFaceKeys.Add(Pointer(glyphRun.fontFace), faceKey);
+  end;
   currentCluster:=0;
   GlyphList := TList<TGlyphPos>.Create;
   clusterDic:= TDictionary<integer,integer>.Create;
@@ -479,6 +562,7 @@ begin
       GlyphPos.CharCode:=FOriginalText[GlyphPos.LineCluster];
       if (glyphrun.FontFace <> FontFace) then
         Glyphpos.FontFamily:=GetFontFamily(glyphrun.fontFace);
+      GlyphPos.FaceKey := faceKey;
 
       if Assigned(clientDrawingEffect) then
       begin
@@ -498,36 +582,15 @@ begin
       FGlyphPositions.Add(GlyphPos);
     end;
 
-    // Invertir run si es RTL
+    // The origin of a right to left run is its right edge
+    left := baselineOriginX;
     if runIsRTL then
+    begin
       GlyphList.Reverse;
-
-    // Insertar según dirección dominante de la línea
-    if Line.IsRTL then
-    begin
-      // Los runs seguidos de LTR se añaden en el mismo orden
-      if (Line.LastRunIsLTR AND not runIsRTL) then
-      begin
-       Line.Glyphs.InsertRange(Line.LastRunLength, GlyphList.ToArray);
-      end
-      else
-      begin
-       Line.Glyphs.InsertRange(0, GlyphList.ToArray);
-      end;
-    end
-    else
-    begin
-      Line.Glyphs.AddRange(GlyphList.ToArray);
+      for i := 0 to Integer(glyphRun.glyphCount) - 1 do
+        left := left - AdvArray[i];
     end;
-    Line.LastRunIsLTR:=not runIsRTL;
-    if (not Line.LastRunIsLTR) then
-    begin
-     Line.LastRunLength:=0;
-    end
-    else
-    begin
-     Line.LastRunLength:=Line.LastrunLength+GlyphList.Count;
-    end;
+    Line.AddRun(left, GlyphList);
   finally
     GlyphList.Free;
     clusterDic.Free;

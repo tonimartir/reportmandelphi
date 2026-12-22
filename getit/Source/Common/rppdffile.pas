@@ -128,6 +128,12 @@ type
    destructor Destroy; override;
  end;
 
+ // A color behind a stretch of an HTML line, in twips
+ TRpTextBackground=record
+  Left,Top,Right,Bottom,Color:integer;
+ end;
+ TRpTextBackgrounds=array of TRpTextBackground;
+
  TRpPDFCanvas=class(TObject)
   private
    FInfoProvider:TRpInfoProvider;
@@ -188,6 +194,11 @@ type
    procedure TextRect(ARect: TRect; Text: Widestring;
                        Alignment: integer; Clipping: boolean;
                        Wordbreak:boolean;Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean=False);
+   function TextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray):TRpTextBackgrounds;
+   function GlyphFontData(const Glyph:TGlyphPos;const family:WideString;
+    bold,italic:boolean;out size:double):TRpTTFontData;
+   procedure GetLineBox(const lInfo:TRpLineInfo;out ATop,AHeight:integer);
+   procedure DrawTextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray);
    procedure Rectangle(x1,y1,x2,y2:Integer);
    procedure DrawImage(rec:TRect;abitmap:TStream;dpires:integer;
     tile:boolean;clip:boolean;intimageindex:integer);
@@ -334,6 +345,9 @@ type
 
 
 function PDFCompatibleText (astring:Widestring;adata:TRpTTFontData;pdffont:TRpPDFFont):String;
+// The alignment flags to place a line: the ones of the item, with the horizontal
+// alignment of the paragraph of the line when it has its own (HTML text)
+function RpLineAlignment(const ALine:TRpLineInfo;AAlignment:integer;ARightToLeft:boolean):integer;
 function NumberToText (Value:double):string;
 {$IFDEF FPC}
 function EncodePDFText(const text: WideString): string;
@@ -347,10 +361,14 @@ procedure GetJPegInfo(astream:TStream;var width,height:integer;var format:string
 
 implementation
 
+uses Math;
+
 // The font data readers of the CFF fonts (below, with ShapedGlyphCode)
 function SfntDirectory(m:TMemoryStream;ADirectoryOffset,AFontIndex:integer):Int64; forward;
 function SfntIsCFF(m:TMemoryStream;ABase:Int64):boolean; forward;
 function CFFGlyphsAreCIDs(m:TMemoryStream;ABase:Int64):boolean; forward;
+function CFFGlyphsAreCIDsKeyed(m:TMemoryStream;ABase:Int64;out ACIDKeyed:boolean):boolean; forward;
+function SfntCFFTable(m:TMemoryStream;ABase:Int64):TMemoryStream; forward;
 // Whether a text is laid out glyph by glyph (below, with NeedsUnicodeFont)
 function NeedsComplexShaping(const Text:WideString):Boolean; forward;
 
@@ -1852,15 +1870,25 @@ procedure TrpPDFFile.SetXref;
 var i:Integer;
 var guid: TGuid;
 var guidstring: string;
+var entryEnd: string;
 begin
  FObjectCount:=FObjectCount+1;
  FTempStream.Clear;
  SWriteLine(FTempStream,'xref');
  SWriteLine(FTempStream,'0 '+IntToStr(FObjectCount));
- SWriteLine(FTempStream,'0000000000 65535 f');
+ // Every entry is exactly 20 bytes: its end of line is two characters (ISO 32000-1, 7.5.4).
+ // With the lone line feed of PDF/A (EndOfLine) the entries were 19 bytes, and a reader
+ // that seeks entry n at 20*n bytes reads the wrong offsets; a space goes before it.
+ // PDF 1.4 already ends them with CR LF and is written as before.
+ if (FPDFConformance = TPDFConformanceType.PDF_1_4) then
+  entryEnd:=EndOfLine
+ else
+  entryEnd:=' '+EndOfLine;
+ WriteStringToStream(AnsiString('0000000000 65535 f'+entryEnd),FTempStream);
 
  for i:=0 to FObjectCount-2 do
-  SWriteLine(FTempStream,GetOffsetNumber(trim(FObjectOffsets.Strings[i]))+' 00000 n');
+  WriteStringToStream(AnsiString(GetOffsetNumber(trim(FObjectOffsets.Strings[i]))+' 00000 n'+
+   entryEnd),FTempStream);
 
  SWriteLine(FTempStream,'trailer');
  SWriteLine(FTempStream,'<< /Size '+IntToStr(FObjectCount));
@@ -2161,6 +2189,32 @@ begin
  SWriteLine(FFile.FsTempStream,'Q');
 end;
 
+function RpLineAlignment(const ALine:TRpLineInfo;AAlignment:integer;ARightToLeft:boolean):integer;
+var
+ align:TRpTextAlign;
+begin
+ Result:=AAlignment;
+ align:=ALine.Align;
+ if align=rtaNone then
+  exit;
+ if align=rtaStart then
+ begin
+  if ARightToLeft then
+   align:=rtaRight;
+ end
+ else
+  if (align=rtaEnd) and (not ARightToLeft) then
+   align:=rtaRight;
+ Result:=Result and not (AlignmentFlags_AlignLeft or AlignmentFlags_AlignRight or
+  AlignmentFlags_AlignHCenter or AlignmentFlags_AlignHJustify);
+ case align of
+  rtaCenter: Result:=Result or AlignmentFlags_AlignHCenter;
+  rtaRight: Result:=Result or AlignmentFlags_AlignRight;
+ else
+  Result:=Result or AlignmentFlags_AlignLeft;
+ end;
+end;
+
 // The text a line of HTML stands for, for the /ActualText of its glyphs (12-10-2026): its
 // position and size count the text laid out, without the tags, so the source copied from
 // them was a piece of HTML («<span style=...», «<b>C#</b>») shifted from the line. Viewers
@@ -2182,7 +2236,7 @@ procedure TRpPDFCanvas.TextRect(ARect: TRect; Text: Widestring;
                        Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean);
 var
  recsize:TRect;
- i,index:integer;
+ i,index,lineAlign,boxTop,boxHeight:integer;
  posx,posY,currpos,alinedif:integer;
  singleline:boolean;
  astring:WideString;
@@ -2199,6 +2253,8 @@ var
  dojustifyline: Boolean;
 {$ENDIF}
  forceSuspended:boolean;
+ graphSaved:boolean;
+ rotrad:double;
 begin
  FFile.CheckPrinting;
 
@@ -2223,10 +2279,9 @@ begin
   forceSuspended:=true;
  end;
 
- if (Clipping or (Rotation<>0)) then
- begin
+ graphSaved:=Clipping or (Rotation<>0);
+ if graphSaved then
   SaveGraph;
- end;
  try
   if Clipping then
   begin
@@ -2236,6 +2291,21 @@ begin
    SWriteLine(FFile.FsTempStream,'h'); // ClosePath
    SWriteLine(FFile.FsTempStream,'W'); // Clip
    SWriteLine(FFile.FsTempStream,'n'); // NewPath
+  end;
+  if (Rotation<>0) and IsHtml then
+  begin
+   // The whole text turns around its corner, as in the .NET engine: its glyphs are
+   // placed in the page, and turned line by line they were drawn out of it. The
+   // height of the page is the top of the turned one
+   SWriteLine(FFile.FsTempStream,'1 0 0 1 '+UnitsToTextX(ARect.Left)+' '+UnitsToTextY(ARect.Top)+' cm');
+   rotrad:=Rotation/10*(2*PI/360);
+   SWriteLine(FFile.FsTempStream,NumberToText(cos(rotrad))+' '+NumberToText(sin(rotrad))+' '+
+    NumberToText(-sin(rotrad))+' '+NumberToText(cos(rotrad))+' 0 0 cm');
+   ARect.Right:=ARect.Right-ARect.Left;
+   ARect.Left:=0;
+   ARect.Bottom:=FFile.FPageHeight+ARect.Bottom-ARect.Top;
+   ARect.Top:=FFile.FPageHeight;
+   Rotation:=0;
   end;
   singleline:=(Alignment AND AlignmentFlags_SingleLine)>0;
   if singleline then
@@ -2257,24 +2327,27 @@ begin
   for i:=0 to Length(linfo)-1 do
   begin
    posX:=ARect.Left;
+   lineAlign:=RpLineAlignment(lInfo[i],Alignment,RightToLeft);
    // Aligns horz.
-   if  ((Alignment AND AlignmentFlags_AlignRight)>0) then
+   if  ((lineAlign AND AlignmentFlags_AlignRight)>0) then
    begin
     // recsize.right contains the width of the full text
     PosX:=ARect.Right-lInfo[i].Width;
    end;
    // Aligns horz.
-   if (Alignment AND AlignmentFlags_AlignHCenter)>0 then
+   if (lineAlign AND AlignmentFlags_AlignHCenter)>0 then
    begin
     PosX:=ARect.Left+(((Arect.Right-Arect.Left)-lInfo[i].Width) div 2);
    end;
 
 
    astring:=Copy(Text,linfo[i].Position,lInfo[i].Size);
+   // An HTML text is not justified: the words were taken from its source, with
+   // the tags
 {$IFDEF FPC}
-   dojustifyline := (((Alignment AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft));
+   dojustifyline := (((lineAlign AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft) AND (NOT IsHtml));
 {$ELSE}
-   var dojustifyline: Boolean := (((Alignment AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft));
+   var dojustifyline: Boolean := (((lineAlign AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft) AND (NOT IsHtml));
 {$ENDIF}
    if dojustifyline then
    begin
@@ -2339,7 +2412,8 @@ begin
         BrushStyle:=0;
         oldPenStyle:=PenStyle;
         PenStyle:=5;
-        Rectangle(currpos, PosY+lInfo[i].TopPos, currpos+lInfo[i].Width,PosY+lInfo[i].TopPos+lInfo[i].height);
+        GetLineBox(lInfo[i],boxTop,boxHeight);
+        Rectangle(currpos, PosY+boxTop, currpos+lInfo[i].Width,PosY+boxTop+boxHeight);
         PenStyle:=oldPenStyle;
        end;
 
@@ -2370,7 +2444,8 @@ begin
      BrushStyle:=0;
      oldPenStyle:=PenStyle;
      PenStyle:=5;
-     Rectangle(PosX, PosY+lInfo[i].TopPos, PosX+lInfo[i].Width,PosY+lInfo[i].TopPos+lInfo[i].height);
+     GetLineBox(lInfo[i],boxTop,boxHeight);
+     Rectangle(PosX, PosY+boxTop, PosX+lInfo[i].Width,PosY+boxTop+boxHeight);
      PenStyle:=oldPenStyle;
     end;
 
@@ -2378,10 +2453,8 @@ begin
    end
   end;
  finally
-  if (Clipping or (Rotation<>0)) then
-  begin
+  if graphSaved then
    RestoreGraph;
-  end;
   if forceSuspended then
    ForceComplexShaping:=true;
  end;
@@ -2436,6 +2509,167 @@ end;
 
 
 
+// Selects the font of a glyph, as PDFCompatibleTextShaping does, and gives its
+// data and its size in twips. The caller puts back the font of the item
+function TRpPDFCanvas.GlyphFontData(const Glyph:TGlyphPos;const family:WideString;
+ bold,italic:boolean;out size:double):TRpTTFontData;
+var
+ style:integer;
+begin
+ if Glyph.FontFamily<>'' then
+  Font.WFontName:=Glyph.FontFamily
+ else
+  Font.WFontName:=family;
+ Font.LFontName:=Font.WFontName;
+ style:=GlyphFontStyle(Glyph,Ord(bold)+Ord(italic)*2);
+ Font.Bold:=(style and 1)>0;
+ Font.Italic:=(style and 2)>0;
+ Result:=GetTTFontData;
+ size:=Font.Size;
+ if Glyph.HasFontSize then
+  size:=Glyph.FontSize;
+ size:=size/CONS_PDFRES*FResolution;
+end;
+
+// The top and the height of a line, for the background of the item. TopPos is the
+// baseline of a line with glyphs, and its top is over it as much as the highest of
+// its fonts: the background was painted from the baseline, under the text
+procedure TRpPDFCanvas.GetLineBox(const lInfo:TRpLineInfo;out ATop,AHeight:integer);
+var
+ i:integer;
+ family,wfontname,lfontname:WideString;
+ bold,italic:boolean;
+ adata:TRpTTFontData;
+ size,baseline,lineheight:double;
+begin
+ ATop:=lInfo.TopPos;
+ AHeight:=lInfo.height;
+ adata:=GetTTFontData;
+ if (Length(lInfo.Glyphs)=0) or (not Assigned(adata)) then
+  exit;
+ size:=Font.Size/CONS_PDFRES*FResolution;
+ // Without the descent: the leading of the font is over its ascent
+ baseline:=(adata.Height-Abs(adata.Descent))/1000*size;
+ lineheight:=adata.Height/1000*size;
+ family:=Font.GetFontFamily;
+ wfontname:=Font.WFontName;
+ lfontname:=Font.LFontName;
+ bold:=Font.Bold;
+ italic:=Font.Italic;
+ for i:=0 to High(lInfo.Glyphs) do
+ begin
+  adata:=GlyphFontData(lInfo.Glyphs[i],family,bold,italic,size);
+  if Assigned(adata) then
+  begin
+   baseline:=Max(baseline,(adata.Height-Abs(adata.Descent))/1000*size);
+   lineheight:=Max(lineheight,adata.Height/1000*size);
+  end;
+ end;
+ Font.WFontName:=wfontname;
+ Font.LFontName:=lfontname;
+ Font.Bold:=bold;
+ Font.Italic:=italic;
+ GetTTFontData;
+ ATop:=lInfo.TopPos-Round(baseline);
+ AHeight:=Round(lineheight);
+end;
+
+// The colors behind the texts of an HTML line: one rectangle for each stretch with
+// the same color, blanks included, as high as the letters of its fonts over the
+// baseline. X is the left edge of the line and Y its baseline
+function TRpPDFCanvas.TextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray):TRpTextBackgrounds;
+var
+ i,first,left,right,count:integer;
+ found:boolean;
+ family,wfontname,lfontname:WideString;
+ bold,italic:boolean;
+ adata:TRpTTFontData;
+ size,ascent,descent:double;
+begin
+ SetLength(Result,0);
+ found:=false;
+ for i:=0 to High(Glyphs) do
+  found:=found or Glyphs[i].HasBackColor;
+ if not found then
+  exit;
+ family:=Font.GetFontFamily;
+ wfontname:=Font.WFontName;
+ lfontname:=Font.LFontName;
+ bold:=Font.Bold;
+ italic:=Font.Italic;
+ count:=0;
+ left:=X;
+ i:=0;
+ while i<=High(Glyphs) do
+ begin
+  first:=i;
+  right:=left;
+  ascent:=0;
+  descent:=0;
+  while (i<=High(Glyphs)) and (Glyphs[i].HasBackColor=Glyphs[first].HasBackColor) and
+   (Glyphs[i].BackColor=Glyphs[first].BackColor) do
+  begin
+   right:=right+Glyphs[i].XAdvance;
+   if Glyphs[i].HasBackColor then
+   begin
+    adata:=GlyphFontData(Glyphs[i],family,bold,italic,size);
+    if not Assigned(adata) then
+     ascent:=Max(ascent,size)
+    else
+    begin
+     ascent:=Max(ascent,adata.Ascent/1000*size);
+     descent:=Max(descent,Abs(adata.Descent)/1000*size);
+    end;
+   end;
+   Inc(i);
+  end;
+  if Glyphs[first].HasBackColor then
+  begin
+   SetLength(Result,count+1);
+   Result[count].Left:=left;
+   Result[count].Right:=right;
+   Result[count].Top:=Y-Round(ascent);
+   Result[count].Bottom:=Y+Round(descent);
+   Result[count].Color:=Glyphs[first].BackColor;
+   Inc(count);
+  end;
+  left:=right;
+ end;
+ Font.WFontName:=wfontname;
+ Font.LFontName:=lfontname;
+ Font.Bold:=bold;
+ Font.Italic:=italic;
+ GetTTFontData;
+end;
+
+// Before the text of the line and outside its marked content: they are only
+// decoration
+procedure TRpPDFCanvas.DrawTextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray);
+var
+ backs:TRpTextBackgrounds;
+ i,oldpenstyle,oldpencolor,oldbrushstyle,oldbrushcolor:integer;
+begin
+ backs:=TextBackgrounds(X,Y,Glyphs);
+ if Length(backs)=0 then
+  exit;
+ oldpenstyle:=PenStyle;
+ oldpencolor:=PenColor;
+ oldbrushstyle:=BrushStyle;
+ oldbrushcolor:=BrushColor;
+ PenStyle:=5;
+ BrushStyle:=0;
+ for i:=0 to High(backs) do
+ begin
+  PenColor:=backs[i].Color;
+  BrushColor:=backs[i].Color;
+  Rectangle(backs[i].Left,backs[i].Top,backs[i].Right,backs[i].Bottom);
+ end;
+ PenStyle:=oldpenstyle;
+ PenColor:=oldpencolor;
+ BrushStyle:=oldbrushstyle;
+ BrushColor:=oldbrushcolor;
+end;
+
 procedure TRpPDFCanvas.TextOut(X, Y: Integer; const Text: Widestring;LineWidth,
  Rotation:integer;RightToLeft:Boolean;lInfo: TRpLineInfo;IsHtml:Boolean);
 var
@@ -2461,6 +2695,7 @@ var
  soStartX: Double;
  ulFontSz: Single;
  soFontSz: Single;
+ ulColor,soColor,gColor: Integer;
  fontSizeOffset: Integer;
  gCount: Integer;
  gi: Integer;
@@ -2523,6 +2758,8 @@ begin
 
 
  FFile.CheckPrinting;
+ if IsHtml then
+  DrawTextBackgrounds(X,Y,lInfo.Glyphs);
  if (Rotation<>0) then
  begin
   SaveGraph;
@@ -2606,6 +2843,8 @@ begin
   soStartX := 0;
   ulFontSz := FFont.Size;
   soFontSz := FFont.Size;
+  ulColor := FFont.Color;
+  soColor := FFont.Color;
   fontSizeOffset := Round(FFont.Size / CONS_PDFRES * FResolution);
   gCount := Length(lInfo.Glyphs);
 
@@ -2615,6 +2854,7 @@ begin
    gUnderline := False;
    gStrikeOutDec := False;
    gFontSz := FFont.Size;
+   gColor := FFont.Color;
 
    if not isLast then
    begin
@@ -2622,6 +2862,8 @@ begin
     gStrikeOutDec := (lInfo.Glyphs[gi].Style and 8) > 0;
     if lInfo.Glyphs[gi].HasFontSize then
      gFontSz := lInfo.Glyphs[gi].FontSize;
+    if lInfo.Glyphs[gi].HasColor then
+     gColor := lInfo.Glyphs[gi].Color;
    end;
 
    // Underline segment tracking
@@ -2630,22 +2872,24 @@ begin
     inUnderline := True;
     ulStartX := X + decCursor;
     ulFontSz := gFontSz;
+    ulColor := gColor;
    end
-   else if ((not gUnderline) or isLast) and inUnderline then
+   else if ((not gUnderline) or isLast or (gColor <> ulColor)) and inUnderline then
    begin
     ulEndX := X + decCursor;
     if gUnderline and isLast then
      ulEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((ulFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=ulColor;
     PosLine:=Round(CONS_UNDERLINEPOS*(ulFontSz/CONS_PDFRES*FResolution));
     Line(Round(ulStartX),Y-fontSizeOffset+PosLine,Round(ulEndX),Y-fontSizeOffset+PosLine);
     inUnderline := gUnderline;
     if gUnderline then
     begin
+     // The same line in the color of the next text
      ulStartX := X + decCursor;
-     ulFontSz := gFontSz;
+     ulColor := gColor;
     end;
    end;
 
@@ -2655,22 +2899,24 @@ begin
     inStrikeOutDec := True;
     soStartX := X + decCursor;
     soFontSz := gFontSz;
+    soColor := gColor;
    end
-   else if ((not gStrikeOutDec) or isLast) and inStrikeOutDec then
+   else if ((not gStrikeOutDec) or isLast or (gColor <> soColor)) and inStrikeOutDec then
    begin
     soEndX := X + decCursor;
     if gStrikeOutDec and isLast then
      soEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((soFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=soColor;
     PosLine:=Round(CONS_STRIKEOUTPOS*(soFontSz/CONS_PDFRES*FResolution));
     Line(Round(soStartX),Y-fontSizeOffset+PosLine,Round(soEndX),Y-fontSizeOffset+PosLine);
     inStrikeOutDec := gStrikeOutDec;
     if gStrikeOutDec then
     begin
+     // The same line in the color of the next text
      soStartX := X + decCursor;
-     soFontSz := gFontSz;
+     soColor := gColor;
     end;
    end;
 
@@ -2688,6 +2934,8 @@ begin
   var soStartX: Double := 0;
   var ulFontSz: Single := FFont.Size;
   var soFontSz: Single := FFont.Size;
+  var ulColor: Integer := FFont.Color;
+  var soColor: Integer := FFont.Color;
   var fontSizeOffset: Integer := Round(FFont.Size / CONS_PDFRES * FResolution);
   var gCount: Integer := Length(lInfo.Glyphs);
 
@@ -2697,6 +2945,7 @@ begin
    var gUnderline: Boolean := False;
    var gStrikeOutDec: Boolean := False;
    var gFontSz: Single := FFont.Size;
+   var gColor: Integer := FFont.Color;
 
    if not isLast then
    begin
@@ -2704,6 +2953,8 @@ begin
     gStrikeOutDec := (lInfo.Glyphs[gi].Style and 8) > 0;
     if lInfo.Glyphs[gi].HasFontSize then
      gFontSz := lInfo.Glyphs[gi].FontSize;
+    if lInfo.Glyphs[gi].HasColor then
+     gColor := lInfo.Glyphs[gi].Color;
    end;
 
    // Underline segment tracking
@@ -2712,22 +2963,24 @@ begin
     inUnderline := True;
     ulStartX := X + decCursor;
     ulFontSz := gFontSz;
+    ulColor := gColor;
    end
-   else if ((not gUnderline) or isLast) and inUnderline then
+   else if ((not gUnderline) or isLast or (gColor <> ulColor)) and inUnderline then
    begin
     var ulEndX: Double := X + decCursor;
     if gUnderline and isLast then
      ulEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((ulFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=ulColor;
     PosLine:=Round(CONS_UNDERLINEPOS*(ulFontSz/CONS_PDFRES*FResolution));
     Line(Round(ulStartX),Y-fontSizeOffset+PosLine,Round(ulEndX),Y-fontSizeOffset+PosLine);
     inUnderline := gUnderline;
     if gUnderline then
     begin
+     // The same line in the color of the next text
      ulStartX := X + decCursor;
-     ulFontSz := gFontSz;
+     ulColor := gColor;
     end;
    end;
 
@@ -2737,22 +2990,24 @@ begin
     inStrikeOutDec := True;
     soStartX := X + decCursor;
     soFontSz := gFontSz;
+    soColor := gColor;
    end
-   else if ((not gStrikeOutDec) or isLast) and inStrikeOutDec then
+   else if ((not gStrikeOutDec) or isLast or (gColor <> soColor)) and inStrikeOutDec then
    begin
     var soEndX: Double := X + decCursor;
     if gStrikeOutDec and isLast then
      soEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((soFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=soColor;
     PosLine:=Round(CONS_STRIKEOUTPOS*(soFontSz/CONS_PDFRES*FResolution));
     Line(Round(soStartX),Y-fontSizeOffset+PosLine,Round(soEndX),Y-fontSizeOffset+PosLine);
     inStrikeOutDec := gStrikeOutDec;
     if gStrikeOutDec then
     begin
+     // The same line in the color of the next text
      soStartX := X + decCursor;
-     soFontSz := gFontSz;
+     soColor := gColor;
     end;
    end;
 
@@ -3452,6 +3707,7 @@ begin
 //   info.TopPos:=arec.Bottom-leading;
    info.TopPos:=Length(Result)*linespacing;
    info.lastline:=createsnewline;
+   info.Align:=rtaNone;
    arec.Bottom:=arec.Bottom+info.height;
    asize:=0;
    offset:=0;
@@ -3483,6 +3739,7 @@ begin
   info.TopPos:=Length(Result)*linespacing;
   arec.Bottom:=arec.Bottom+info.height;
   info.lastline:=true;
+  info.Align:=rtaNone;
         SetLength(Result, Length(Result) + 1);
         Result[High(Result)] := info;
  end;
@@ -4473,6 +4730,9 @@ var
  propios:TList<Integer>;
  cidmapIndex:integer;
  cidbytes:array[0..1] of Byte;
+ cffBase:Int64;
+ cidKeyed,cffBare:boolean;
+ cffTable:TMemoryStream;
 
  // Whether the loaded character AIndex declares its nominal glyph. Not when the shaped text
  // already gave that glyph another text (ShapedGlyphCode): the text drawn wins (12-10-2026).
@@ -4521,6 +4781,16 @@ begin
    FTempStream.Clear;
    SWriteLine(FTempStream,IntToStr(FObjectCount)+' 0 obj');
     adata.FontProgramIsSubset:=false;
+    // A CID-keyed CFF whose CIDs are its glyph numbers: its subset may renumber the
+    // glyphs (TRpTTFontData.CFFKeepsCIDs)
+    adata.CFFKeepsCIDs:=false;
+    if ((not adata.Type1) and Assigned(adata.FontData) and Assigned(adata.FontData.FontData)) then
+    begin
+     cffBase:=SfntDirectory(adata.FontData.FontData,adata.FontData.DirectoryOffset,
+      adata.FontIndex and $FFFF);
+     adata.CFFKeepsCIDs:=SfntIsCFF(adata.FontData.FontData,cffBase) and
+      CFFGlyphsAreCIDsKeyed(adata.FontData.FontData,cffBase,cidKeyed) and cidKeyed;
+    end;
     FontStream:=Canvas.InfoProvider.GetFontStream(adata);
     //FontStream:=Canvas.InfoProvider.GetFullFontStream(adata);
    // A subset carries a tag of six capital letters and + before its name (ISO
@@ -4534,10 +4804,33 @@ begin
    // and a PDF/A validator rejects it. It goes as /FontFile3 /OpenType with a CIDFontType0
    // when its glyph numbers are its CIDs (CFFGlyphsAreCIDs); a CID-keyed font with another
    // charset, or a whole collection, stays as it was.
-   adata.CFFOpenType:=(not adata.Type1) and Assigned(FontStream) and
-    SfntIsCFF(FontStream,0) and CFFGlyphsAreCIDs(FontStream,0);
+   // A SUBSET THAT RENUMBERED THE GLYPHS of a CID-keyed font whose CIDs are its glyph
+   // numbers (CFFKeepsCIDs, 18-11-2026) keeps the CID of every glyph in its charset. It
+   // goes as its CFF alone, /FontFile3 /CIDFontType0C: a CIDFontType0 selects the glyph of
+   // a CID through that charset (ISO 32000-1, 9.7.4.2), and FreeType, so Poppler, only
+   // applies it to a bare CFF; inside an OpenType font it takes the CID as the glyph number.
+   cidKeyed:=false;
+   cffBare:=false;
+   adata.CFFOpenType:=false;
+   if ((not adata.Type1) and Assigned(FontStream) and SfntIsCFF(FontStream,0)) then
+   begin
+    adata.CFFOpenType:=CFFGlyphsAreCIDsKeyed(FontStream,0,cidKeyed);
+    if ((not adata.CFFOpenType) and adata.CFFKeepsCIDs and cidKeyed) then
+    begin
+     cffTable:=SfntCFFTable(FontStream,0);
+     if Assigned(cffTable) then
+     begin
+      FontStream.Free;
+      FontStream:=cffTable;
+      cffBare:=true;
+      adata.CFFOpenType:=true;
+     end;
+    end;
+   end;
    // A font file stream has no /Type (ISO 32000-1, 9.9)
-   if adata.CFFOpenType then
+   if cffBare then
+    SWriteLine(FTempStream,'<< /Subtype /CIDFontType0C')
+   else if adata.CFFOpenType then
     SWriteLine(FTempStream,'<< /Subtype /OpenType')
    else
     SWriteLine(FTempStream,'<< ');
@@ -5526,12 +5819,52 @@ begin
   (p[ABase+3]=Ord('O'));
 end;
 
+// The 'CFF ' table of the font at ABase, alone; nil when it has none or cannot be read
+function SfntCFFTable(m:TMemoryStream;ABase:Int64):TMemoryStream;
+var
+ p:PByte;
+ tables,i:integer;
+ rec,offset,len:Int64;
+begin
+ Result:=nil;
+ p:=m.Memory;
+ if ((ABase<0) or (ABase+12>m.Size)) then
+  exit;
+ tables:=(p[ABase+4] shl 8) or p[ABase+5];
+ for i:=0 to tables-1 do
+ begin
+  rec:=ABase+12+Int64(i)*16;
+  if (rec+16>m.Size) then
+   exit;
+  if ((p[rec]=Ord('C')) and (p[rec+1]=Ord('F')) and (p[rec+2]=Ord('F')) and (p[rec+3]=Ord(' '))) then
+  begin
+   offset:=(Int64(p[rec+8]) shl 24) or (p[rec+9] shl 16) or (p[rec+10] shl 8) or p[rec+11];
+   len:=(Int64(p[rec+12]) shl 24) or (p[rec+13] shl 16) or (p[rec+14] shl 8) or p[rec+15];
+   if ((len<=0) or (offset+len>m.Size)) then
+    exit;
+   Result:=TMemoryStream.Create;
+   Result.SetSize(len);
+   Move(p[offset],Result.Memory^,len);
+   Result.Position:=0;
+   exit;
+  end;
+ end;
+end;
+
 // Whether the glyph numbers of the CFF font at ABase are its CIDs, as a CIDFontType0 reads
 // them (12-10-2026): a CFF that is not CID-keyed takes the CID as the glyph number, a
 // CID-keyed one maps the CID through its charset. The content stream writes glyph numbers,
 // so a CID-keyed font can only be declared as CFF when its charset is the identity (Adobe
 // Identity: Noto Sans CJK, Source Han); false when it is not or cannot be read.
 function CFFGlyphsAreCIDs(m:TMemoryStream;ABase:Int64):boolean;
+var
+ cidKeyed:boolean;
+begin
+ Result:=CFFGlyphsAreCIDsKeyed(m,ABase,cidKeyed);
+end;
+
+// The same, and whether the font is CID-keyed (ROS in its Top DICT)
+function CFFGlyphsAreCIDsKeyed(m:TMemoryStream;ABase:Int64;out ACIDKeyed:boolean):boolean;
 var
  p:PByte;
  size,cff,cffEnd,pos,dictStart,dictEnd,charset,charStrings:Int64;
@@ -5591,6 +5924,7 @@ var
  dummy,nextPos:Int64;
 begin
  Result:=false;
+ ACIDKeyed:=false;
  size:=m.Size;
  p:=m.Memory;
  try
@@ -5673,6 +6007,7 @@ begin
    else
     Inc(pos);
   end;
+  ACIDKeyed:=cidKeyed;
   if (not cidKeyed) then
   begin
    Result:=true;
@@ -5792,6 +6127,7 @@ var
   originalItalic: Boolean;
   actualFontSize: Single;
   originalFontSize: Single;
+  newStyle: Integer;
   newBold: Boolean;
   newItalic: Boolean;
   newFontSize: Single;
@@ -5840,8 +6176,9 @@ begin
 
     // g.Style solo trae el estilo del segmento HTML; los glifos se conformaron
     // con el de la fuente base sumado (rpinfoprovft), igual que dibujan GDI y LCL
-    newBold := originalBold or ((g.Style and 1) > 0);
-    newItalic := originalItalic or ((g.Style and 2) > 0);
+    newStyle := GlyphFontStyle(g, Ord(originalBold) + Ord(originalItalic) * 2);
+    newBold := (newStyle and 1) > 0;
+    newItalic := (newStyle and 2) > 0;
     if g.HasFontSize then
       newFontSize := g.FontSize
     else

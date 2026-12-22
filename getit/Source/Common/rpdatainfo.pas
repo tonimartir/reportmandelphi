@@ -193,29 +193,79 @@ type
 
  TRpConnAdmin=class(TObject)
   private
+   // What the connections file had when it was read (rpdbxdotnet
+   // TRpIniSnapshot): SaveConfig writes only what changed since then
+   FSnapshot:TObject;
+   // The file config was read from (the one SaveConfig writes)
+   FConfigFile:string;
   public
    DBXConnectionsOverride:String;
    DBXDriversOverride:String;
    driverfilename:string;
    configfilename:string;
+   // The connections file in memory (read by the encoding rule of
+   // RpCreateConnectionsIni). Written with SaveConfig, never UpdateFile
    config:TMemInifile;
    drivers:TMemInifile;
    constructor Create;
    destructor Destroy;override;
    procedure LoadConfig;
+   // Writes what changed in config since it was read (keys and sections
+   // new, changed and deleted) in the file AS IT IS NOW on disk, line by
+   // line: comments, blank lines, order and what other programs (the
+   // Desktop, the chat, the C# designer) wrote meanwhile stay
+   // (RpIniSaveChanges)
+   procedure SaveConfig;
    procedure GetDriverNames(alist:TStrings);
    procedure GetConnectionParams(conname:string;params:TStrings);
    procedure GetDriverLibNames(const drivername:string;var LibraryName,VendorLib:string);
    procedure GetConnectionNames(alist:TStrings;drivername:String);
    procedure AddConnection(newname:string;drivername:string);
    procedure DeleteConnection(conname:string);
+   // Connections of this computer shared with .NET (DriverName=ADO.NET,
+   // written by Reportman AI, Reportman.Server and the C# designer, see
+   // rpdbxdotnet). GetConnectionParams gives their Delphi parameters (the
+   // Delphi.* keys, or the ones proposed from .NET while they are not
+   // defined); AddConnection never replaces them and DeleteConnection only
+   // forgets their Delphi parameters.
+   function IsDotNetConnection(const conname:string):Boolean;
+   // Its Delphi parameters are defined (Delphi.DriverName)
+   function DotNetHasDelphiParams(const conname:string):Boolean;
+   // The Delphi parameters proposed from the .NET ones; True when the
+   // translation is clear
+   function GetDotNetProposedParams(const conname:string;params:TStrings):Boolean;
+   // The provider and where the data is ('SQLiteCore: C:\datos\ventas.db')
+   function GetDotNetDescription(const conname:string):string;
+   // Writes its Delphi parameters (DriverName, Database...) in its Delphi.*
+   // keys and, when it is another one, the password in the Secret.Password
+   // of the connection (DPAPI, the one of every program), touching nothing
+   // else of the file
+   procedure SetDotNetDelphiParams(const conname:string;params:TStrings);
+   // The same, values over the Delphi parameters it has (or the proposed)
+   procedure UpdateDotNetDelphiParams(const conname:string;values:TStrings);
+   // Removes its Delphi.* keys: the next use asks for them again
+   procedure ForgetDotNetDelphiParams(const conname:string);
+   // The driver a connection opens with in Delphi (for .NET ones, the Delphi
+   // one)
+   function EffectiveDriverName(const conname:string):string;
+   // The name of a connection in the lists (the ones of .NET marked)
+   function ConnectionDisplayName(const conname:string):string;
  end;
+
+ // The designer asks for the Delphi parameters of a connection shared with
+ // .NET used for the first time (TRpDatabaseInfoItem.Connect); True when it
+ // saved them. Without it (or False) the connection raises SRpDotNetNotDefined
+ TRpDotNetConnectionSetupFunc=function(AConnAdmin:TRpConnAdmin;
+  const AAlias:string):Boolean;
 
 var
  // Process-wide override for the dbxconnections registry file, settable from the
  // command line (-dbxconnectionfile). The instance-level DBXConnectionsOverride
  // takes precedence when assigned.
  DBXConnectionsFileOverride:string='';
+ // The dialog of the designer for the Delphi parameters of a connection
+ // shared with .NET (TRpDotNetConnectionSetupFunc)
+ RpDotNetConnectionSetup:TRpDotNetConnectionSetupFunc=nil;
  // Folder of the report open in the designer: a relative SQLite database (the
  // samples) and, in Lazarus, a MyBase file that is not found are looked for
  // there, also by the copies of the report the AI works on (they are loaded
@@ -280,6 +330,7 @@ type
    FFDConnection:TFDConnection;
    FFDTransaction:TFDTransaction;
    FFDInternalTransaction:TFDTransaction;
+   FFDUseConnectionTransaction:Boolean;
 {$ENDIF}
 {$IFDEF FPC}
    FSQLDBInternalConnection: TSQLConnection;
@@ -365,6 +416,12 @@ type
     write FFDConnection;
    property FDTransaction:TFDTransaction read FFDTransaction
     write FFDTransaction;
+   // With an FDConnection of the application and no FDTransaction, the datasets
+   // of the report use the default transaction of that connection instead of an
+   // own one, so they see what the application has not committed yet: what the
+   // BDE driver did, as it used the opened TDatabase of the application
+   property FDUseConnectionTransaction:Boolean read FFDUseConnectionTransaction
+    write FFDUseConnectionTransaction;
 {$ENDIF}
 {$IFDEF FPC}
    property SQLDBConnection: TSQLConnection read FSQLDBConnection write FSQLDBConnection;
@@ -500,6 +557,9 @@ type
 {$IFDEF USEBDE}
    procedure SetRangeForTable(lastrange:boolean);
 {$ENDIF}
+{$IFDEF FIREDAC}
+   procedure SetRangeForFDTable;
+{$ENDIF}
   protected
     procedure DefineProperties(Filer:TFiler);override;
   public
@@ -510,6 +570,10 @@ type
    procedure Assign(Source:TPersistent);override;
    procedure Connect(databaseinfo:TRpDatabaseInfoList;params:TRpParamList);
    procedure Disconnect;
+   // A detail made of a union of datasets that were all read to the end:
+   // opening it again would leave it without records, the ones it has are
+   // filtered by its master
+   function IsDetailOfReadUnion(databaseinfo:TRpDatabaseInfoList):Boolean;
    destructor Destroy;override;
    constructor Create(Collection:TCollection);override;
    { IInterface }
@@ -647,8 +711,15 @@ implementation
 
 
 uses
+{$IFNDEF FPC}
+ SqlTimSt,
+{$ENDIF}
 {$IFDEF USEBDE}
  rpeval,
+{$ELSE}
+{$IFDEF FIREDAC}
+ rpeval,
+{$ENDIF}
 {$ENDIF}
 {$IFDEF LINUX}
  {$IFNDEF FPC}
@@ -661,6 +732,7 @@ uses
  rpdarwinlibs,
  {$ENDIF}
 {$ENDIF}
+ rpdbxdotnet,
  rpreport,rpbasereport;
 
 
@@ -807,8 +879,9 @@ begin
       // EFCreateError "Access denied". The on-disk copy is only a cache: the
       // ini can be built entirely in memory, so a failure here must NOT break
       // initialization. Swallow the write error and fall back to an in-memory
-      // ini. Explicit designer saves go through other code paths (config.UpdateFile
-      // / TRpDatabaseInfoList.SaveToFile) and must keep raising on failure.
+      // ini. Explicit designer saves go through other code paths (config, with
+      // TRpConnAdmin.SaveConfig / TRpDatabaseInfoList.SaveToFile) and must keep
+      // raising on failure.
       if Length(ATargetFileName) > 0 then
       begin
         try
@@ -2219,7 +2292,7 @@ begin
    item.ConAdmin.config.WriteString(item.Alias,'HubDatabaseId',IntToStr(AHubDatabaseId));
    if (Trim(AApiKey)<>'') and (Trim(params.Values['ApiKey'])='') then
     item.ConAdmin.config.WriteString(item.Alias,'ApiKey',Trim(AApiKey));
-   item.ConAdmin.config.UpdateFile;
+   item.ConAdmin.SaveConfig;
    // A connection opened before without them reads them again
    item.DisConnect;
    Inc(Result);
@@ -2400,6 +2473,25 @@ begin
   [ADatabase,Alias,searched]));
 end;
 
+// A connection shared with .NET without its Delphi parameters: the designer
+// asks for them (RpDotNetConnectionSetup) or it is not opened with the
+// proposed ones without asking
+procedure RpCheckDotNetConnection(AItem:TRpDatabaseInfoItem);
+begin
+ if not Assigned(AItem.ConAdmin) then
+  AItem.UpdateConAdmin;
+ if not AItem.ConAdmin.IsDotNetConnection(AItem.Alias) then
+  exit;
+ if AItem.ConAdmin.DotNetHasDelphiParams(AItem.Alias) then
+  exit;
+ if Assigned(RpDotNetConnectionSetup) and
+  RpDotNetConnectionSetup(AItem.ConAdmin,AItem.Alias) and
+  AItem.ConAdmin.DotNetHasDelphiParams(AItem.Alias) then
+  exit;
+ Raise Exception.Create(Format(SRpDotNetNotDefined,[AItem.Alias,
+  AItem.ConAdmin.GetDotNetDescription(AItem.Alias)]));
+end;
+
 procedure TRpDatabaseinfoitem.Connect(params:TRpParamList);
 var
  conname:string;
@@ -2449,6 +2541,11 @@ begin
      end;
     end;
    end;
+   // A connection of this computer shared with .NET opens with its own
+   // Delphi parameters, asked for the first time (a test gives them all)
+   if FLoadParams and (FDriver in [rpdatadbexpress,rpdataibx,rpdatazeos,
+    rpdataibo,rpfiredac]) and (paramlist.IndexOfName('DriverName')<0) then
+    RpCheckDotNetConnection(Self);
    case Fdriver of
     rpdatadbexpress:
      begin
@@ -2926,7 +3023,7 @@ begin
         FFDTransaction:=TFDTransaction(FFDInternalConnection.Transaction);
         FFDInternalTransaction:=FFDTransaction;
        end;
-       if Not Assigned(FFDTransaction) then
+       if Not Assigned(FFDTransaction) and Not FFDUseConnectionTransaction then
        begin
         FFDInternalTransaction:=TFDTransaction.Create(nil);
         FFDInternalTransaction.Connection:=FFDConnection;
@@ -2934,7 +3031,7 @@ begin
        end;
        if FFDConnection.Connected then
        begin
-        if FFDTransaction=FFDInternalTransaction then
+        if Assigned(FFDInternalTransaction) and (FFDTransaction=FFDInternalTransaction) then
         begin
          if not FFDInternalTransaction.Active then
           FFDInternalTransaction.StartTransaction;
@@ -2972,7 +3069,7 @@ begin
         end;
         raise;
        end       ;
-       if FFDTransaction=FFDInternalTransaction then
+       if Assigned(FFDInternalTransaction) and (FFDTransaction=FFDInternalTransaction) then
        begin
         if not FFDInternalTransaction.Active then
          FFDInternalTransaction.StartTransaction;
@@ -3147,6 +3244,101 @@ begin
     atable.IndexFields[i].AsVariant:=eval.EvaluateText(alist.Strings[i]);
    end;
   end;
+  atable.ApplyRange;
+ finally
+  alist.free;
+ end;
+end;
+{$ENDIF}
+
+{$IFDEF FIREDAC}
+type
+ // Closing a table with a range, FireDAC clears the range but not its counts of
+ // fields: the next range open at the end gave no rows (end <= null). The table
+ // can not be created again instead, the aliases of the evaluator and the
+ // details of this table keep a reference to it
+ TRpFDTableRange=class(TFDTable)
+  public
+   procedure ClearRangeFieldCounts;
+ end;
+
+procedure TRpFDTableRange.ClearRangeFieldCounts;
+begin
+ FRangeFromFieldCount:=0;
+ FRangeToFieldCount:=0;
+end;
+
+// The first and last values of the range of a table (BDEFirstRange and
+// BDELastRange, one expression for each index field), as SetRangeForTable does
+// with the BDE: a range without first or last values is open at that end.
+// Last values for only the first fields of the index leave out the rows with
+// those values, as in the BDE (the fields without a value are null, and any
+// value goes after them): from 1 to 3 does not give the rows of 3
+procedure TRpDatainfoitem.SetRangeForFDTable;
+var
+ report:TRpReport;
+ eval:TRpEvaluator;
+ atable:TFDTable;
+ alist:TStringList;
+ lastvalues:integer;
+
+ // Gives the count of index fields with a value
+ function AssignValues(const values:string):integer;
+ var
+  i:integer;
+ begin
+  Result:=0;
+  alist.Text:=values;
+  for i:=0 to alist.count-1 do
+  begin
+   if Length(alist.Strings[i])>0 then
+   begin
+    atable.IndexFields[i].AsVariant:=eval.EvaluateText(alist.Strings[i]);
+    inc(Result);
+   end;
+  end;
+ end;
+
+ // The fields of the index of the report: IndexFieldCount also counts those
+ // of the primary key, that FireDAC adds at the end
+ function IndexFieldsCount:integer;
+ var
+  index:integer;
+  fieldnames:string;
+ begin
+  fieldnames:=FBDEIndexFields;
+  if Length(FBDEIndexName)>0 then
+  begin
+   fieldnames:='';
+   index:=atable.IndexDefs.IndexOf(FBDEIndexName);
+   if index>=0 then
+    fieldnames:=atable.IndexDefs[index].Fields;
+  end;
+  if Length(fieldnames)=0 then
+  begin
+   Result:=atable.IndexFieldCount;
+   exit;
+  end;
+  alist.Text:=StringReplace(fieldnames,';',#10,[rfReplaceAll]);
+  Result:=alist.Count;
+ end;
+
+begin
+ report:=TRpDataInfoList(Collection).FReport As TRpReport;
+ eval:=report.Evaluator;
+ atable:=TFDTable(FSQLInternalQuery);
+ if (Length(Trim(FBDEFirstRange))=0) and (Length(Trim(FBDELastRange))=0) then
+  exit;
+ TRpFDTableRange(atable).ClearRangeFieldCounts;
+ alist:=TStringList.Create;
+ try
+  // An end without values (no index field assigned) is open
+  atable.SetRangeStart;
+  AssignValues(FBDEFirstRange);
+  atable.SetRangeEnd;
+  lastvalues:=AssignValues(FBDELastRange);
+  if (lastvalues>0) and (lastvalues<IndexFieldsCount) then
+   atable.KeyExclusive:=true;
   atable.ApplyRange;
  finally
   alist.free;
@@ -3692,6 +3884,11 @@ begin
 {$ENDIF}
 {$IFDEF USERPDATASET}
       try
+{$IFDEF FPC}
+       // The filter is of the fields of the previous open, and it is set
+       // again when the records are loaded
+       TRpMemDataSet(FSQLInternalQuery).SetRecordFilter('');
+{$ENDIF}
        TRpMemDataSet(FSQLInternalQuery).IndexName:='';
        TRpMemDataSet(FSQLInternalQuery).IndexFieldNames:='';
        if Length(FMyBaseFileName)>0 then
@@ -3710,6 +3907,7 @@ begin
          // MyBase/MIDAS XML DataPacket via FireDAC (no libmidas on Linux)
          FDMemLoadFromMidasFile(TRpMemDataSet(FSQLInternalQuery),afilename);
          TRpMemDataSet(FSQLInternalQuery).IndexFieldNames:=FMyBaseIndexFields;
+         FSQLInternalQuery.First;
 {$ENDIF}
 {$IFNDEF FPC}
 {$IFNDEF USERPFDMEM}
@@ -3758,6 +3956,8 @@ begin
               [ExpandFileName(afilename), ChangeFileExt(ExtractFileName(afilename), '.xml')]);
           FDMemLoadFromMidasFile(TRpMemDataSet(FSQLInternalQuery), afilename);
           TRpMemDataSet(FSQLInternalQuery).IndexFieldNames := FMyBaseIndexFields;
+          // The index keeps the current record, that may not be its first one
+          FSQLInternalQuery.First;
 {$ENDIF}
         end;
        end
@@ -3818,10 +4018,7 @@ begin
           end;
 {$ENDIF}
 {$IFDEF FPC}
-          if (TMemDataSet(FSQLInternalQuery).Filter<>afilter) then
-          begin
-           raise Exception.Create('Filter not implemented in memdataset');
-          end;
+          TRpMemDataSet(FSQLInternalQuery).SetRecordFilter(afilter);
 {$ENDIF}
          except
           on E:Exception do
@@ -4156,7 +4353,6 @@ begin
       end;
      rpdatamybase:
       begin
-{$IFNDEF FPC}
        TRpMemDataSet(FSQLInternalQuery).MasterFields:=MyBaseMasterFields;
        TRpMemDataSet(FSQLInternalQuery).MasterSource:=FMasterSource;
 {$IFDEF USERPDATASET}
@@ -4165,7 +4361,6 @@ begin
        else
 {$ENDIF}
         FMasterSource.DataSet:=datainfosource.Dataset;
-{$ENDIF}
       end;
      rpdatabde:
       begin
@@ -4225,6 +4420,10 @@ begin
        FDataLink.datainfoitem:=self;
        FDataLink.DataSource:=FMasterSource;
        FDataLink.dbinfoitem:=databaseinfo.ItemByName(FDatabaseAlias);
+       // A table follows its master as in the BDE driver: the master fields
+       // against the index fields of the table
+       if FSQLInternalQuery is TFDTable then
+        TFDTable(FSQLInternalQuery).MasterFields:=BDEMasterFields;
        TFDCustomQuery(FSQLInternalQuery).DataSource:=FMasterSource;
 {$IFDEF USERPDATASET}
        if datainfosource.cached then
@@ -4288,6 +4487,10 @@ begin
      SetRangeForTable(true);
     end;
    end;
+{$ENDIF}
+{$IFDEF FIREDAC}
+   if FSQLInternalQuery is TFDTable then
+    SetRangeForFDTable;
 {$ENDIF}
 {$IFDEF USERPDATASET}
    if cached then
@@ -4355,6 +4558,48 @@ begin
  end;
 end;
 
+function TRpDataInfoItem.IsDetailOfReadUnion(databaseinfo:TRpDatabaseInfoList):Boolean;
+var
+ i,index:integer;
+ dbinfo:TRpDatabaseInfoItem;
+ source:TRpDataInfoItem;
+ datasetname:string;
+ commonfields:TStringList;
+begin
+ Result:=false;
+ if (FDataUnions.Count<1) or (Length(FDataSource)<1) or
+  (Length(FMyBaseMasterFields)<1) or (Length(FMyBaseFilename)>0) then
+  exit;
+ dbinfo:=databaseinfo.ItemByName(FDatabaseAlias);
+ if not Assigned(dbinfo) then
+  exit;
+ if dbinfo.Driver<>rpdatamybase then
+  exit;
+ if not Assigned(FDataset) then
+  exit;
+ if (FDataset<>FSQLInternalQuery) or (not FDataset.Active) then
+  exit;
+ commonfields:=TStringList.Create;
+ try
+  for i:=0 to FDataUnions.Count-1 do
+  begin
+   datasetname:=FDataUnions[i];
+   ExtractUnionFields(datasetname,commonfields);
+   index:=TRpDataInfoList(Collection).IndexOf(datasetname);
+   if index<0 then
+    exit;
+   source:=TRpDataInfoList(Collection).Items[index];
+   if not Assigned(source.Dataset) then
+    exit;
+   if (not source.Dataset.Active) or (not source.Dataset.Eof) then
+    exit;
+  end;
+ finally
+  commonfields.free;
+ end;
+ Result:=true;
+end;
+
 constructor TRpDatainfoitem.Create(Collection:TCollection);
 begin
  inherited Create(Collection);
@@ -4394,6 +4639,13 @@ end;
 
 procedure TRpConnAdmin.DeleteConnection(conname:string);
 begin
+ // A connection shared with .NET belongs to the .NET programs too: Delphi
+ // only forgets its own parameters
+ if IsDotNetConnection(conname) then
+ begin
+  ForgetDotNetDelphiParams(conname);
+  exit;
+ end;
  config.EraseSection(conname);
 end;
 
@@ -4402,6 +4654,9 @@ var
  alist:TStringList;
  i:integer;
 begin
+ // Erasing it would remove the connection of the .NET programs
+ if IsDotNetConnection(newname) then
+  Raise Exception.Create(Format(SRpDotNetCannotReplace,[newname]));
  config.EraseSection(newname);
  alist:=TStringList.Create;
  try
@@ -4436,6 +4691,10 @@ begin
    begin
     if UpperCase(config.ReadString(alist2.Strings[i],'DriverName',''))=
      UpperCase(drivername) then
+     alist.Add(alist2.Strings[i])
+    // A connection shared with .NET is also one of its Delphi driver
+    else if IsDotNetConnection(alist2.Strings[i]) and
+     SameText(EffectiveDriverName(alist2.Strings[i]),drivername) then
      alist.Add(alist2.Strings[i]);
    end
    else
@@ -4443,6 +4702,191 @@ begin
   end;
  finally
   alist2.free;
+ end;
+end;
+
+// The lines of a section shared with .NET (read by the encoding rule of
+// RpCreateConnectionsIni, the same in .NET)
+procedure ReadDotNetSection(AConfig:TMemIniFile;const conname:string;
+ ASection:TStrings);
+begin
+ AConfig.ReadSectionValues(conname,ASection);
+end;
+
+function TRpConnAdmin.IsDotNetConnection(const conname:string):Boolean;
+begin
+ Result:=Assigned(config) and (Length(Trim(conname))>0) and
+  RpIsDotNetDriverName(config.ReadString(conname,'DriverName',''));
+end;
+
+function TRpConnAdmin.DotNetHasDelphiParams(const conname:string):Boolean;
+var
+ section:TStringList;
+begin
+ Result:=False;
+ if not IsDotNetConnection(conname) then
+  exit;
+ section:=TStringList.Create;
+ try
+  ReadDotNetSection(config,conname,section);
+  Result:=RpDotNetHasDelphiParams(section);
+ finally
+  section.Free;
+ end;
+end;
+
+function TRpConnAdmin.GetDotNetProposedParams(const conname:string;
+ params:TStrings):Boolean;
+var
+ section:TStringList;
+begin
+ Result:=False;
+ params.Clear;
+ if not IsDotNetConnection(conname) then
+  exit;
+ section:=TStringList.Create;
+ try
+  ReadDotNetSection(config,conname,section);
+  Result:=RpDotNetProposeDelphiParams(section,params);
+ finally
+  section.Free;
+ end;
+end;
+
+function TRpConnAdmin.GetDotNetDescription(const conname:string):string;
+var
+ section:TStringList;
+begin
+ Result:='';
+ if not IsDotNetConnection(conname) then
+  exit;
+ section:=TStringList.Create;
+ try
+  ReadDotNetSection(config,conname,section);
+  Result:=RpDotNetDescription(section);
+ finally
+  section.Free;
+ end;
+end;
+
+function TRpConnAdmin.EffectiveDriverName(const conname:string):string;
+var
+ section:TStringList;
+begin
+ if not IsDotNetConnection(conname) then
+ begin
+  Result:=config.ReadString(conname,'DriverName','');
+  exit;
+ end;
+ section:=TStringList.Create;
+ try
+  ReadDotNetSection(config,conname,section);
+  Result:=RpDotNetEffectiveDriverName(section);
+ finally
+  section.Free;
+ end;
+end;
+
+function TRpConnAdmin.ConnectionDisplayName(const conname:string):string;
+begin
+ if IsDotNetConnection(conname) then
+  Result:=RpDotNetDisplayName(conname)
+ else
+  Result:=conname;
+end;
+
+procedure TRpConnAdmin.SetDotNetDelphiParams(const conname:string;
+ params:TStrings);
+var
+ lines,keys,section:TStringList;
+ i:integer;
+ password,secret,secretkey:string;
+begin
+ if not IsDotNetConnection(conname) then
+  Raise Exception.Create(Format(SRpDotNetNotFound,[conname,configfilename]));
+ lines:=TStringList.Create;
+ keys:=TStringList.Create;
+ section:=TStringList.Create;
+ try
+  RpDotNetDelphiLines(params,lines);
+  // Its Delphi.* keys, in memory; SaveConfig writes only those lines
+  config.ReadSection(conname,keys);
+  for i:=0 to keys.Count-1 do
+   if SameText(Copy(Trim(keys[i]),1,Length(RP_DOTNET_DELPHI_PREFIX)),
+    RP_DOTNET_DELPHI_PREFIX) then
+    config.DeleteKey(conname,keys[i]);
+  for i:=0 to lines.Count-1 do
+   config.WriteString(conname,lines.Names[i],lines.ValueFromIndex[i]);
+  // The password is the one of the connection, for every program
+  // (Secret.Password, as the C# designer writes it): written only when it
+  // is another one (or this Windows user can not read the one there is),
+  // ciphered; without DPAPI it is not kept
+  password:='';
+  for i:=0 to params.Count-1 do
+   if RpIsPasswordParamName(Trim(params.Names[i])) and
+    (Length(params.ValueFromIndex[i])>0) then
+   begin
+    password:=params.ValueFromIndex[i];
+    break;
+   end;
+  if Length(password)>0 then
+  begin
+   ReadDotNetSection(config,conname,section);
+   if password<>RpDotNetPassword(section) then
+   begin
+    secret:=RpDpapiProtect(password);
+    if Length(secret)>0 then
+    begin
+     secretkey:=RpDotNetPasswordKey(section);
+     config.WriteString(conname,secretkey,secret);
+    end;
+   end;
+  end;
+  // In the file only what changed, in its lines; nothing else is rewritten
+  SaveConfig;
+ finally
+  section.Free;
+  keys.Free;
+  lines.Free;
+ end;
+end;
+
+procedure TRpConnAdmin.UpdateDotNetDelphiParams(const conname:string;
+ values:TStrings);
+var
+ params:TStringList;
+ i,index:integer;
+ name:string;
+begin
+ params:=TStringList.Create;
+ try
+  GetConnectionParams(conname,params);
+  for i:=0 to values.Count-1 do
+  begin
+   name:=Trim(values.Names[i]);
+   if Length(name)=0 then
+    continue;
+   index:=params.IndexOfName(name);
+   if index>=0 then
+    params.Strings[index]:=name+'='+values.ValueFromIndex[i]
+   else
+    params.Add(name+'='+values.ValueFromIndex[i]);
+  end;
+  SetDotNetDelphiParams(conname,params);
+ finally
+  params.Free;
+ end;
+end;
+
+procedure TRpConnAdmin.ForgetDotNetDelphiParams(const conname:string);
+var
+ params:TStringList;
+begin
+ params:=TStringList.Create;
+ try
+  SetDotNetDelphiParams(conname,params);
+ finally
+  params.Free;
  end;
 end;
 
@@ -4466,17 +4910,35 @@ end;
 
 destructor TRpConnAdmin.Destroy;
 begin
- if Assigned(config) then
- begin
-  config.free;
-  config:=nil;
- end;
+ // Without writing it (FPC would write the whole file): SaveConfig does
+ RpFreeConnectionsIni(config);
  if Assigned(drivers) then
  begin
   drivers.free;
   drivers:=nil;
  end;
+ FSnapshot.Free;
+ FSnapshot:=nil;
  inherited Destroy;
+end;
+
+procedure TRpConnAdmin.SaveConfig;
+var
+ target:string;
+begin
+ if not Assigned(config) then
+  exit;
+ // The file it was read from
+ target:=FConfigFile;
+ if Length(target)=0 then
+  target:=configfilename;
+ if Length(target)=0 then
+  exit;
+ if not Assigned(FSnapshot) then
+  FSnapshot:=TRpIniSnapshot.Create;
+ RpIniSaveChanges(target,TRpIniSnapshot(FSnapshot),config);
+ // What is in memory is what the file has now (for this program)
+ TRpIniSnapshot(FSnapshot).Assign(config);
 end;
 
 
@@ -4561,11 +5023,8 @@ var
 {$ENDIF}
 
 begin
- if Assigned(config) then
- begin
-  config.free;
-  config:=nil;
- end;
+ // Without writing it (FPC would write the whole file): SaveConfig does
+ RpFreeConnectionsIni(config);
  if Assigned(drivers) then
  begin
   drivers.free;
@@ -4693,7 +5152,7 @@ begin
   configfilename:=dbxconpath;
  if FileExists(configfilename) then
  begin
-  config:=TMemInifile.Create(configfilename);
+  config:=RpCreateConnectionsIni(configfilename);
 {$IFDEF USEVARIANTS}
  {$IFNDEF FPC}
    config.CaseSensitive:=false;
@@ -4708,7 +5167,7 @@ begin
    if (Length(nconfigfilename)=0) then
      Raise Exception.Create(SRpConfigFileNotExists+' - '+configfilename);
    configfilename:=nconfigfilename+'dbxconnections.ini';
-  config:=TMemInifile.Create(configfilename);
+  config:=RpCreateConnectionsIni(configfilename);
 {$IFDEF USEVARIANTS}
  {$IFNDEF FPC}
    config.CaseSensitive:=false;
@@ -4718,7 +5177,7 @@ begin
   // Check if exists in the current dir
   if FileExists(DBXCONFIGFILENAME) then
   begin
-   config:=TMemInifile.Create(DBXCONFIGFILENAME);
+   config:=RpCreateConnectionsIni(DBXCONFIGFILENAME);
  {$IFNDEF FPC}
    config.CaseSensitive:=false;
  {$ENDIF}
@@ -4730,7 +5189,7 @@ begin
    if FileExists('/usr/local/etc/'+DBXCONFIGFILENAME+'.conf') then
    begin
     CopyFileTo('/usr/local/etc/'+DBXCONFIGFILENAME+'.conf',configfilename);
-    config:=TMemIniFile.Create(configfilename);
+    config:=RpCreateConnectionsIni(configfilename);
  {$IFNDEF FPC}
     config.CaseSensitive:=false;
  {$ENDIF}
@@ -4741,7 +5200,7 @@ begin
     // location (configfilename) instead of failing, so connections can be
     // added through the admin tools. The effective path is reported by the
     // diagnostics pages and the command line tools.
-    config:=TMemIniFile.Create(configfilename);
+    config:=RpCreateConnectionsIni(configfilename);
  {$IFNDEF FPC}
     config.CaseSensitive:=false;
  {$ENDIF}
@@ -4754,11 +5213,35 @@ begin
   end
 {$ENDIF}
  end;
+ // What the file has now: SaveConfig writes only the changes made since
+ FConfigFile:=config.FileName;
+ if not Assigned(FSnapshot) then
+  FSnapshot:=TRpIniSnapshot.Create;
+ TRpIniSnapshot(FSnapshot).Assign(config);
 end;
 
 procedure TRpConnAdmin.GetConnectionParams(conname:string;params:TStrings);
+var
+ section:TStringList;
 begin
- config.ReadSectionValues(conname,params);
+ if not IsDotNetConnection(conname) then
+ begin
+  config.ReadSectionValues(conname,params);
+  exit;
+ end;
+ // A connection shared with .NET: its Delphi parameters, or the proposed
+ // ones while they are not defined (Connect does not open it with these
+ // without asking, RpCheckDotNetConnection)
+ section:=TStringList.Create;
+ try
+  ReadDotNetSection(config,conname,section);
+  if RpDotNetHasDelphiParams(section) then
+   RpDotNetDelphiParams(section,params)
+  else
+   RpDotNetProposeDelphiParams(section,params);
+ finally
+  section.Free;
+ end;
 end;
 
 procedure TRpConnAdmin.GetDriverLibNames(const drivername:string;var LibraryName,VendorLib:string);
@@ -5626,6 +6109,7 @@ var
  i,index:integer;
  fname:string;
  fdef:TFieldDef;
+ attributes:TFieldAttributes;
  indexfieldnames:string;
 {$IFDEF FPC}
  keynames:string;
@@ -5637,6 +6121,15 @@ begin
  lfields2:=TStringList.Create;
  try
   aresult.FieldDefs.Assign(data1.FieldDefs);
+  // A row only the second dataset has leaves the fields of the first one empty:
+  // a NOT NULL column of the first dataset must not refuse it
+  for i:=0 to aresult.FieldDefs.Count-1 do
+  begin
+   attributes:=aresult.FieldDefs[i].Attributes;
+   Exclude(attributes,faRequired);
+   Exclude(attributes,faReadOnly);
+   aresult.FieldDefs[i].Attributes:=attributes;
+  end;
   aresult.FieldDefs.Add(prefix,ftInteger);
   indexfieldnames:=prefix;
   for i:=0 to originalfields.Count-1 do
@@ -5751,6 +6244,40 @@ end;
 
 
 {$IFDEF USERPDATASET}
+{$IFNDEF FPC}
+// The sum of two values of a grouped union: numbers and times are added, texts
+// joined, a date moves by a number of days or by a time. Without a sum with a
+// meaning the first value stays: two dates (their sum as numbers is a date of
+// the year 2152) and images, that can not be added. The same rule is in the C#
+// engine (AddUnionValues)
+function AddUnionValues(const avalue1,avalue2:Variant):Variant;
+
+ function IsDate(const avalue:Variant):boolean;
+ begin
+  Result:=(VarType(avalue)=varDate) or VarIsSQLTimeStamp(avalue);
+ end;
+
+var
+ date1,date2:TDateTime;
+begin
+ if VarIsArray(avalue1) or VarIsArray(avalue2) then
+  Result:=avalue1
+ else
+ if IsDate(avalue1) and IsDate(avalue2) then
+ begin
+  date1:=VarToDateTime(avalue1);
+  date2:=VarToDateTime(avalue2);
+  // The day 0 is a time without a date
+  if (Trunc(date1)<>0) and (Trunc(date2)<>0) then
+   Result:=avalue1
+  else
+   Result:=VarFromDateTime(date1+date2);
+ end
+ else
+  Result:=avalue1+avalue2;
+end;
+{$ENDIF}
+
 procedure CombineAddDataset(client:TRpMemDataSet;data:TDataset;group:boolean);
 var
  i,index:integer;
@@ -5768,13 +6295,16 @@ begin
   // Combine the two datasets
   client.Close;
   client.FieldDefs.Assign(data.FieldDefs);
+  // The other datasets of the union may leave a field empty (a NOT NULL column
+  // of the first one)
   for i := 0 to client.FieldDefs.Count-1 do
   begin
     fielddef:=client.FieldDefs[i];
-    if (faReadOnly in fielddef.Attributes) then
+    if ((faReadOnly in fielddef.Attributes) or (faRequired in fielddef.Attributes)) then
     begin
      attributes:=fielddef.Attributes;
      Exclude(attributes,faReadOnly);
+     Exclude(attributes,faRequired);
      fielddef.Attributes := attributes;
     end
   end;
@@ -5822,7 +6352,7 @@ begin
          if client.Fields[i].IsNull then
           client.Fields[i].AsVariant:=data.Fields[i].AsVariant
          else
-          client.Fields[i].AsVariant:=client.Fields[i].AsVariant+data.Fields[i].AsVariant;
+          client.Fields[i].AsVariant:=AddUnionValues(client.Fields[i].AsVariant,data.Fields[i].AsVariant);
         end;
        end;
       end;
@@ -5852,14 +6382,8 @@ begin
    data.Next;
   end;
   client.First;
-{$IFNDEF FPC}
   if data is TRpMemDataSet then
    TRpMemDataSet(data).First;
-{$ENDIF}
-{$IFDEF FPC}
-  if data is TMemDataset then
-   TMemDataSet(data).First;
-{$ENDIF}
  finally
   groupfields.free;
   groupfieldindex.free;
@@ -6513,6 +7037,18 @@ begin
   if datainfoitem.dataset is TIBQuery then
   begin
    if Not EqualParamValuesIBX(TIBQuery(datainfoitem.dataset),DataSource.Dataset) then
+    reopen:=true;
+  end;
+ end;
+{$ENDIF}
+{$IFDEF FPC}
+ // A FireDAC connection of the report is a SQLdb one: its own master link does
+ // not open the query again, as the engine gives the values of the parameters
+ if dtype=rpfiredac then
+ begin
+  if datainfoitem.dataset is TSQLQuery then
+  begin
+   if Not EqualParamValuesS(TSQLQuery(datainfoitem.dataset),DataSource.Dataset) then
     reopen:=true;
   end;
  end;

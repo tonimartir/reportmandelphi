@@ -503,8 +503,9 @@ begin
        end;
       end;
       index:=TCheckListBox(acontrol).Items.Count;
-      if index>5 then
-       index:=5;
+      // Show up to 15 options of a multiple selection without scrolling
+      if index>15 then
+       index:=15;
       acontrol.Height:=index*Self.Canvas.TextHeight('Mg');
      end;
    rpParamList,rpParamSubstList:

@@ -105,7 +105,7 @@ type
   procedure SelectFont(pdffont:TRpPDFFOnt;content: string;ignoreFamily: boolean);
   procedure SelectFontPorNombre(pdffont:TRpPDFFOnt);
   function ReservaPorContenido(pdffont:TRpPDFFont;const texto:WideString;
-    fuenteactual:TRpLogFont;var familia:string):boolean;
+    fuenteactual:TRpLogFont;var familia:string;var estilo:integer):boolean;
   function NFCNormalize(astring:WideString):WideString;override;
 
   function CalcGlyphPositions(astring:WideString;
@@ -750,11 +750,11 @@ end;
 function BuscaPorCobertura(const faltan:TArray<Integer>;bold,italic:boolean):TRpLogFont;
 var
  ordenados:TArray<Integer>;
- i,j,tmp,vuelta:integer;
+ i,j,tmp,vuelta,estilo:integer;
  nkey:string;
  bitquetoca,cubre,mejorcubre:integer;
  mejor,candidata:TRpLogFont;
- mejoridiomatica,idiomatica,mismoestilo,ganamejor:boolean;
+ mejoridiomatica,idiomatica,ganamejor:boolean;
 begin
  Result:=nil;
  if ((not Assigned(fontlist)) or (Length(faltan)=0)) then
@@ -792,17 +792,18 @@ begin
   mejor:=nil;
   mejorcubre:=0;
   mejoridiomatica:=false;
-  // Dos vueltas: primero las del mismo estilo, para que un texto en negrita no acabe en
-  // redonda solo porque la redonda va antes en la lista.
-  for vuelta:=0 to 1 do
+  // Una vuelta por estilo: primero las del mismo, para que un texto en negrita no acabe en
+  // redonda solo porque la redonda va antes en la lista, y uno en negrita cursiva acabe en
+  // la negrita cuando la cursiva no lleva esas letras.
+  for vuelta:=0 to 3 do
   begin
+   estilo:=RP_FACE_STYLES[Ord(bold)+Ord(italic)*2,vuelta];
    for i:=0 to fontlist.Count-1 do
    begin
     candidata:=TRpLogFont(fontlist.Objects[i]);
     if (not Assigned(candidata)) then
      continue;
-    mismoestilo:=(candidata.bold=bold) and (candidata.italic=italic);
-    if ((vuelta=0)<>mismoestilo) then
+    if (candidata.bold<>((estilo and 1)>0)) or (candidata.italic<>((estilo and 2)>0)) then
      continue;
     if ((not candidata.scalable) or candidata.type1) then
      continue;
@@ -1109,6 +1110,7 @@ var
   // Per-line spacing (matching C# FontInfoFt / GDI DirectWrite)
   fontDataCache: TDictionary<string, TRpFaceLineMetrics>;
   fontCacheKey: string;
+  estiloTramo: Integer;
   cachedData: TRpFaceLineMetrics;
   maxBaselineTwips, maxLineHeight: double;
   gFontSize, gAscentTwips, gHeightTwips, gBaselineTwips: double;
@@ -1318,7 +1320,7 @@ begin
 {$ENDIF}
                    if (tramos[t].NecesitaReserva) then
                     hayReserva := ReservaPorContenido(TempFont,textoTramo,fuenteDelTramo,
-                      familiaTramo);
+                      familiaTramo,estiloTramo);
                    if (not hayReserva) then
                    begin
                     // Sin reserva que valga se dibuja con la pedida, con sus huecos, que es
@@ -1336,6 +1338,11 @@ begin
                    begin
                     posTramo[k].Cluster := posTramo[k].Cluster + Cardinal(tramos[t].Inicio);
                     posTramo[k].FontFamily := familiaTramo;
+                    if (hayReserva and (estiloTramo<>Ord(TempFont.Bold)+Ord(TempFont.Italic)*2)) then
+                    begin
+                     posTramo[k].FaceStyle := estiloTramo;
+                     posTramo[k].HasFaceStyle := true;
+                    end;
                     acumuladas.Add(posTramo[k]);
                    end;
                   end;
@@ -1365,6 +1372,8 @@ begin
                  positions[k].HasFontSize := Seg.HasFontSize;
                  positions[k].Color := Seg.Color;
                  positions[k].HasColor := Seg.HasColor;
+                 positions[k].BackColor := Seg.BackColor;
+                 positions[k].HasBackColor := Seg.HasBackColor;
                end;
 
                // A segment that starts a word after a space of the previous segment
@@ -1676,6 +1685,7 @@ begin
       fontDataCache.Free;
     end;
     if Length(Result) > 0 then Result[High(Result)].lastline := True;
+    AlignHtmlLines(Result, Segments);
   finally
     Segments.Free;
     lineSubTexts.Free;
@@ -2722,9 +2732,10 @@ begin
 end;
 
 function TRpFtInfoProvider.ReservaPorContenido(pdffont:TRpPDFFont;
-  const texto:WideString;fuenteactual:TRpLogFont;var familia:string):boolean;
+  const texto:WideString;fuenteactual:TRpLogFont;var familia:string;var estilo:integer):boolean;
 var
  encontrada:TRpLogFont;
+ i:integer;
  porNombre:TRpPDFFont;
  faltan:TArray<Integer>;
  familiaPedida:string;
@@ -2785,19 +2796,28 @@ begin
   porNombre.Name:=pdffont.Name;
   porNombre.Size:=pdffont.Size;
   porNombre.Color:=pdffont.Color;
-  porNombre.Bold:=pdffont.Bold;
-  porNombre.Italic:=pdffont.Italic;
   porNombre.WFontName:=encontrada.familyname;
   porNombre.LFontName:=encontrada.familyname;
-  SelectFont(porNombre,'',false);
-  if ((not Assigned(currentfont)) or (currentfont.filename<>encontrada.filename)
-      or (currentfont.fontIndex<>encontrada.fontIndex)) then
-   exit;
+  // The style is part of the name: the font that has the letters can be another face of
+  // its family (Arial has Arabic, Arial Italic does not), and asked for with the style of
+  // the text it was never found and the text was left blank
+  for i:=0 to 3 do
+  begin
+   estilo:=RP_FACE_STYLES[Ord(pdffont.Bold)+Ord(pdffont.Italic)*2,i];
+   porNombre.Bold:=(estilo and 1)>0;
+   porNombre.Italic:=(estilo and 2)>0;
+   SelectFont(porNombre,'',false);
+   if (Assigned(currentfont) and (currentfont.filename=encontrada.filename)
+       and (currentfont.fontIndex=encontrada.fontIndex)) then
+   begin
+    familia:=encontrada.familyname;
+    Result:=true;
+    exit;
+   end;
+  end;
  finally
   porNombre.Free;
  end;
- familia:=encontrada.familyname;
- Result:=true;
 end;
 
 // Elige la fuente de una peticion en la lista enumerada, por familia y estilo, tal como
@@ -3114,7 +3134,14 @@ begin
      end
      else
      begin
-       hb_subset_input_set_flags(subsetInput, HB_SUBSET_FLAGS_RETAIN_GIDS);
+       // The glyph numbers are kept: the content stream draws the ones of the whole font.
+       // Not in a CID-keyed CFF whose CIDs are its glyph numbers (CFFKeepsCIDs): its subset
+       // keeps every CID in the charset, a CIDFontType0 draws by CID, and keeping the
+       // numbers took the whole CharStrings INDEX and hmtx (Noto Sans CJK JP with 34 glyphs:
+       // 155 KB compressed instead of 7 KB)
+       if not data.CFFKeepsCIDs then
+         hb_subset_input_set_flags(subsetInput, HB_SUBSET_FLAGS_RETAIN_GIDS);
+       RpHBDropTablesForPDF(subsetInput, face, not data.isunicode);
 
        // --- Obtener set de glifos y añadirlos ---
        glyphsSet := hb_subset_input_glyph_set(subsetInput);

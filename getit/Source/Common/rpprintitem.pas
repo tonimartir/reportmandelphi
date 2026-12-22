@@ -204,7 +204,7 @@ type
 
 implementation
 
-uses rpbasereport,rpsection,rpsubreport,StrUtils;
+uses {$IFDEF USEVARIANTS}Variants,{$ENDIF}rpbasereport,rpsection,rpsubreport,StrUtils,rphtmlparser;
 
 const
  AlignmentFlags_AlignLeft = 1 { $1 };
@@ -1043,12 +1043,30 @@ begin
  Result := inherited GetItemProperty(propName);
 end;
 
+// The {{expression}} and {{{expression}}} of an HTML text replaced with their
+// results. Between two braces the result is a text, printed as it is; between three
+// it is HTML. The expression can be written as an HTML editor saves it (&gt; for >).
+// One that can not be evaluated is left as it was, and the results are not
+// evaluated again
 function TRpGenTextComponent.EvaluateHtmlExpressions(const text: WideString): WideString;
 var
   fevaluator: TRpEvaluator;
-  pos, startPos, endPos: Integer;
-  expr: WideString;
+  pos, startPos, firstPos, endPos: Integer;
+  closeMark, value: WideString;
+  isHtmlValue: Boolean;
   evalResult: Variant;
+
+  function FindMark(const AMark: WideString; AFrom: Integer): Integer;
+  begin
+{$IFDEF FPC}
+    // FPC: a plain literal picks the AnsiString PosEx, which converts the
+    // text to UTF-8 and returns byte positions; Copy counts characters
+    Result := PosEx(UnicodeString(AMark), UnicodeString(text), AFrom);
+{$ELSE}
+    Result := PosEx(AMark, text, AFrom);
+{$ENDIF}
+  end;
+
 begin
   Result := '';
   if Length(text) = 0 then
@@ -1062,41 +1080,46 @@ begin
   pos := 1;
   while pos <= Length(text) do
   begin
-{$IFDEF FPC}
-    // FPC: a plain literal picks the AnsiString PosEx, which converts the
-    // text to UTF-8 and returns byte positions; Copy counts characters
-    startPos := PosEx(UnicodeString('{{'), UnicodeString(text), pos);
-{$ELSE}
-    startPos := PosEx('{{', text, pos);
-{$ENDIF}
+    startPos := FindMark('{{', pos);
     if startPos = 0 then
-    begin
-      Result := Result + Copy(text, pos, Length(text) - pos + 1);
       Break;
-    end;
-{$IFDEF FPC}
-    endPos := PosEx(UnicodeString('}}'), UnicodeString(text), startPos + 2);
-{$ELSE}
-    endPos := PosEx('}}', text, startPos + 2);
-{$ENDIF}
+    isHtmlValue := Copy(text, startPos + 2, 1) = '{';
+    if isHtmlValue then
+      closeMark := '}}}'
+    else
+      closeMark := '}}';
+    firstPos := startPos + Length(closeMark);
+    endPos := FindMark(closeMark, firstPos);
+    if isHtmlValue and (FindMark('{{', firstPos) > 0) and (FindMark('{{', firstPos) < endPos) then
+      endPos := 0; // The end of another one
     if endPos = 0 then
     begin
-      Result := Result + Copy(text, pos, Length(text) - pos + 1);
-      Break;
+      if not isHtmlValue then
+        Break;
+      // Without its end it is text, but another one can follow
+      Result := Result + Copy(text, pos, firstPos - pos);
+      pos := firstPos;
+      Continue;
     end;
     // Append text before {{
     Result := Result + Copy(text, pos, startPos - pos);
+    pos := endPos + Length(closeMark);
     // Extract and evaluate expression
-    expr := Trim(Copy(text, startPos + 2, endPos - startPos - 2));
     try
-      evalResult := fevaluator.EvaluateText(expr);
-      Result := Result + WideString(evalResult);
+      evalResult := fevaluator.EvaluateText(Trim(DecodeHtmlExpression(
+        Copy(text, firstPos, endPos - firstPos))));
+      value := '';
+      if not VarIsNull(evalResult) then
+        value := WideString(evalResult);
+      if not isHtmlValue then
+        value := EncodeHtmlValue(value);
     except
       // On error, keep the original placeholder
-      Result := Result + Copy(text, startPos, endPos + 2 - startPos);
+      value := Copy(text, startPos, pos - startPos);
     end;
-    pos := endPos + 2;
+    Result := Result + value;
   end;
+  Result := Result + Copy(text, pos, Length(text) - pos + 1);
 end;
 
 

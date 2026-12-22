@@ -298,6 +298,7 @@ type
     function OnParamInfo(ParamName:String;index:integer):String;
     procedure CheckIfDataAvailable;
     procedure UpdateParamsBeforeOpen(index:integer;doeval:boolean);
+    procedure UpdateAliasDataset(index:integer);
     procedure DefineProperties(Filer:TFiler);override;
     procedure  DoPrintInternal;
     property OnWorkProgress:TMetaFileWorkProgress read FOnWorkProgress write
@@ -1004,6 +1005,10 @@ begin
  // Creates a new default report
  FreeSubreports;
  AddSubReport;
+ // A new report is saved as XML, the format every engine reads (the .NET
+ // and TypeScript ones read only XML); a report that is loaded keeps the
+ // format it was saved in, and the format can be changed in the page setup
+ FStreamFormat:=rpStreamXML;
 end;
 
 procedure TRpBaseReport.SaveToFile(Filename:string);
@@ -1842,7 +1847,9 @@ begin
   barcode.Rotation:=Round(Rotation*10);
   barcode.Checksum:=CalcChecksum;
   FValue:=Evaluator.EvaluateText(Expression);
-  barcode.CurrentText:=AnsiString(FormatVariant(displayformat,FValue,rpParamUnknown,true));
+  // The WideString keeps the FNC1 mark (U+00BF) as one character on Linux too
+  barcode.CurrentTextW:=FormatVariant(displayformat,FValue,rpParamUnknown,true);
+  barcode.CurrentText:=AnsiString(barcode.CurrentTextW);
   try
    data:=String(barcode.Calculatebarcode);
   except
@@ -2227,10 +2234,19 @@ begin
    memStream.Write(asize,sizeOf(asize));
 
 
-   efile.Stream.Position:=0;
-   asize:=efile.Stream.Size;
-   memStream.Write(asize,sizeOf(asize));
-   memStream.Write(efile.Stream.Memory^,asize);
+   // A file without contents (made by code) is written empty
+   if efile.Stream=nil then
+   begin
+    asize:=0;
+    memStream.Write(asize,sizeOf(asize));
+   end
+   else
+   begin
+    efile.Stream.Position:=0;
+    asize:=efile.Stream.Size;
+    memStream.Write(asize,sizeOf(asize));
+    memStream.Write(efile.Stream.Memory^,asize);
+   end;
   end;
   memStream.Position:=0;
   abufsource:=AllocMem(memStream.Size);
@@ -2330,6 +2346,23 @@ begin
  end;
 end;
 
+// A dataset that is not opened on start has no object when the aliases of the
+// evaluator are assigned: its fields were unknown when it was opened later
+procedure TRpBaseReport.UpdateAliasDataset(index:integer);
+var
+ aliasindex:integer;
+begin
+ aliasindex:=FDataAlias.List.IndexOf(DataInfo.Items[index].Alias);
+ if aliasindex<0 then
+  exit;
+{$IFDEF USERPDATASET}
+ if DataInfo.Items[index].Cached then
+  FDataAlias.List.Items[aliasindex].Dataset:=DataInfo.Items[index].CachedDataset
+ else
+{$ENDIF}
+  FDataAlias.List.Items[aliasindex].Dataset:=DataInfo.Items[index].Dataset;
+end;
+
 function TRpBaseReport.ReOpenOp(datasetname:String;sql:Widestring):BOolean;
 var
  adata:TRpDatainfoItem;
@@ -2348,6 +2381,7 @@ begin
  end;
  adata.SQLOverride:=sql;
  adata.Connect(DatabaseInfo,Params);
+ UpdateAliasDataset(index);
 end;
 
 function TRpBaseReport.Newlanguage(alanguage:integer):integer;

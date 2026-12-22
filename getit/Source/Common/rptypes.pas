@@ -140,8 +140,21 @@ type
    Style: Integer;
    Color: Integer;
    HasColor: Boolean;
+   // The color behind the glyph (HTML text)
+   BackColor: Integer;
+   HasBackColor: Boolean;
+   // The bold (1) and the italic (2) to ask FontFamily with to get the face of the
+   // glyph, when they are not the ones of the text: the font that has the letters
+   // can be another face of its family (Arial has Arabic, Arial Italic does not)
+   FaceStyle: Integer;
+   HasFaceStyle: Boolean;
+   // The face DirectWrite took for the glyph (FontFaceKey), 0 when it is not known
+   FaceKey: Cardinal;
  end;
  TGlyphPosArray = array of TGlyphPos;
+ // The horizontal alignment that a paragraph of an HTML text says it has: none is
+ // the one of the item. Start and end depend on whether it is right to left
+ TRpTextAlign=(rtaNone,rtaLeft,rtaCenter,rtaRight,rtaStart,rtaEnd);
  TRpLineInfo=record
   Position:integer;
   Size:integer;
@@ -153,6 +166,8 @@ type
   LineHeight: double;
   Glyphs:TGlyphPosArray;
   Text:string;
+  // Of its paragraph, in an HTML text
+  Align:TRpTextAlign;
  end;
  TRpLineInfoArray = array of TRpLineInfo;
 
@@ -512,7 +527,24 @@ function EscapeXML(const Value: string): string;
 function IntToHex4(nvalue:integer):string;
 
 
+const
+ // The styles to try to find a face by its family, for each style, bold (1) and
+ // italic (2): first its own, then without the italic, the bold
+ RP_FACE_STYLES:array[0..3,0..3] of Integer=((0,1,2,3),(1,0,3,2),(2,0,3,1),(3,1,2,0));
+
+// The bold (1) and the italic (2) to select the font of a glyph with, in a text with
+// the style given
+function GlyphFontStyle(const Glyph: TGlyphPos; BaseStyle: Integer): Integer;
+
 implementation
+
+function GlyphFontStyle(const Glyph: TGlyphPos; BaseStyle: Integer): Integer;
+begin
+ if Glyph.HasFaceStyle then
+  Result:=Glyph.FaceStyle and 3
+ else
+  Result:=(BaseStyle or Glyph.Style) and 3;
+end;
 
 function IntToHex4(nvalue:integer):string;
 begin
@@ -4076,9 +4108,9 @@ end;
 function ReadStreamFromHandle(handle:THandle):TMemoryStream;
 var
  memstream:TMemoryStream;
- astring:String;
- buffer:array [0..3] of char;
- pbuf:Pchar;
+ // The bytes as they come: a Char buffer and a String made them two bytes each in Unicode
+ // Delphi, so the stream got half the data mixed with zeros
+ buffer:array [0..65535] of Byte;
  finish:boolean;
 {$IFDEF MSWINDOWS}
  readed:DWORD;
@@ -4089,49 +4121,34 @@ var
 begin
  memstream:=TMemoryStream.Create;
  try
-  pbuf:=@buffer;
-  astring:='';
   finish:=false;
-  buffer[1]:=chr(0);
   repeat
-
 {$IFDEF MSWINDOWS}
-   if not ReadFile(handle,pbuf^,1,readed,nil) then
+   if not ReadFile(handle,buffer[0],SizeOf(buffer),readed,nil) then
    begin
     lasterror:=GetLastError;
     if ((lasterror<>ERROR_HANDLE_EOF) AND (lasterror<>ERROR_BROKEN_PIPE)) then
-    begin
      RaiseLastOSError;
-    end
-    else
-    begin
-     finish:=true;
-     readed:=0;
-    end;
+    readed:=0;
    end;
+   // A pipe ends with ERROR_BROKEN_PIPE, a redirected file reads no bytes at its end
+   if readed=0 then
+    finish:=true;
 {$ELSE}
    // In linux the handle 0 is the stdinput
+   // FileRead returns bytes read, 0 at EOF and -1 on error
 {$IFDEF FPC}
-        readed:=FileRead(0,pbuf^,1);
-        if readed=0 then
-         finish:=true;
+   readed:=FileRead(0,buffer[0],SizeOf(buffer));
 {$ELSE}
-        // FileRead returns bytes read, 0 at EOF and -1 on error
-        readed:=SysUtils.FileRead(handle,pbuf^,1);
-        if readed<=0 then
-         finish:=true;
+   readed:=SysUtils.FileRead(handle,buffer[0],SizeOf(buffer));
 {$ENDIF}
+   if readed<=0 then
+    finish:=true;
 {$ENDIF}
    if readed>0 then
-   begin
-    astring:=astring+pbuf[0];
-   end;
+    memstream.Write(buffer[0],readed);
   until finish;
-  if Length(astring)>0 then
-  begin
-   memstream.Write(astring[1],Length(astring));
-   memstream.Seek(0,soFromBeginning);
-  end;
+  memstream.Seek(0,soFromBeginning);
   Result:=memstream;
  except
   memstream.free;
@@ -4989,10 +5006,17 @@ end;
 // Rounding a number with not balanced system
 // always the upper value if in the middle
 function Roundfloat(num:double;redondeo:double):double;
+const
+ // The limits of the Currency arithmetic below (a Currency holds up to
+ // 922337203685477.5807): the largest Double that converts to a Currency,
+ // and the largest Currency that can still be multiplied by 10. Both are
+ // exact as a Double, so every compiler reads the same limit
+ MAXROUNDNUM=922337203685477.5;
+ MAXROUNDSCALE:Currency=92233720368547.75;
 var
  provanum,provaredon,quocient:currency;
  intnum,intredon:Comp;
- reste:integer;
+ reste:Int64;
  signenum,escala:integer;
 begin
  if ((redondeo=0) or (num=0)) then
@@ -5003,6 +5027,14 @@ begin
  if redondeo<0.0001 then
  begin
   redondeo:=0.0001;
+ end;
+ // A number or a multiple that does not fit a Currency (or is not a number)
+ // is returned as it is: the conversion overflowed, and the loops below
+ // never ended
+ if not ((abs(num)<=MAXROUNDNUM) and (abs(redondeo)<=MAXROUNDNUM)) then
+ begin
+  result:=num;
+  exit;
  end;
 
  // Original number
@@ -5015,12 +5047,23 @@ begin
  escala:=1;
  While (frac(provanum)<>0) do
  begin
+  // The same when the scaled number or multiple would not fit
+  if (provanum>MAXROUNDSCALE) or (provaredon>MAXROUNDSCALE) then
+  begin
+   result:=num;
+   exit;
+  end;
   provanum:=provanum*10;
   provaredon:=provaredon*10;
   escala:=escala*10;
  end;
  While (frac(provaredon)<>0) do
  begin
+  if (provanum>MAXROUNDSCALE) or (provaredon>MAXROUNDSCALE) then
+  begin
+   result:=num;
+   exit;
+  end;
   provanum:=provanum*10;
   provaredon:=provaredon*10;
   escala:=escala*10;
