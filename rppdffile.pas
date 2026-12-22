@@ -195,6 +195,9 @@ type
                        Alignment: integer; Clipping: boolean;
                        Wordbreak:boolean;Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean=False);
    function TextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray):TRpTextBackgrounds;
+   function GlyphFontData(const Glyph:TGlyphPos;const family:WideString;
+    bold,italic:boolean;out size:double):TRpTTFontData;
+   procedure GetLineBox(const lInfo:TRpLineInfo;out ATop,AHeight:integer);
    procedure DrawTextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray);
    procedure Rectangle(x1,y1,x2,y2:Integer);
    procedure DrawImage(rec:TRect;abitmap:TStream;dpires:integer;
@@ -2233,7 +2236,7 @@ procedure TRpPDFCanvas.TextRect(ARect: TRect; Text: Widestring;
                        Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean);
 var
  recsize:TRect;
- i,index,lineAlign:integer;
+ i,index,lineAlign,boxTop,boxHeight:integer;
  posx,posY,currpos,alinedif:integer;
  singleline:boolean;
  astring:WideString;
@@ -2409,7 +2412,8 @@ begin
         BrushStyle:=0;
         oldPenStyle:=PenStyle;
         PenStyle:=5;
-        Rectangle(currpos, PosY+lInfo[i].TopPos, currpos+lInfo[i].Width,PosY+lInfo[i].TopPos+lInfo[i].height);
+        GetLineBox(lInfo[i],boxTop,boxHeight);
+        Rectangle(currpos, PosY+boxTop, currpos+lInfo[i].Width,PosY+boxTop+boxHeight);
         PenStyle:=oldPenStyle;
        end;
 
@@ -2440,7 +2444,8 @@ begin
      BrushStyle:=0;
      oldPenStyle:=PenStyle;
      PenStyle:=5;
-     Rectangle(PosX, PosY+lInfo[i].TopPos, PosX+lInfo[i].Width,PosY+lInfo[i].TopPos+lInfo[i].height);
+     GetLineBox(lInfo[i],boxTop,boxHeight);
+     Rectangle(PosX, PosY+boxTop, PosX+lInfo[i].Width,PosY+boxTop+boxHeight);
      PenStyle:=oldPenStyle;
     end;
 
@@ -2504,6 +2509,68 @@ end;
 
 
 
+// Selects the font of a glyph, as PDFCompatibleTextShaping does, and gives its
+// data and its size in twips. The caller puts back the font of the item
+function TRpPDFCanvas.GlyphFontData(const Glyph:TGlyphPos;const family:WideString;
+ bold,italic:boolean;out size:double):TRpTTFontData;
+begin
+ if Glyph.FontFamily<>'' then
+  Font.WFontName:=Glyph.FontFamily
+ else
+  Font.WFontName:=family;
+ Font.LFontName:=Font.WFontName;
+ Font.Bold:=bold or ((Glyph.Style and 1)>0);
+ Font.Italic:=italic or ((Glyph.Style and 2)>0);
+ Result:=GetTTFontData;
+ size:=Font.Size;
+ if Glyph.HasFontSize then
+  size:=Glyph.FontSize;
+ size:=size/CONS_PDFRES*FResolution;
+end;
+
+// The top and the height of a line, for the background of the item. TopPos is the
+// baseline of a line with glyphs, and its top is over it as much as the highest of
+// its fonts: the background was painted from the baseline, under the text
+procedure TRpPDFCanvas.GetLineBox(const lInfo:TRpLineInfo;out ATop,AHeight:integer);
+var
+ i:integer;
+ family,wfontname,lfontname:WideString;
+ bold,italic:boolean;
+ adata:TRpTTFontData;
+ size,baseline,lineheight:double;
+begin
+ ATop:=lInfo.TopPos;
+ AHeight:=lInfo.height;
+ adata:=GetTTFontData;
+ if (Length(lInfo.Glyphs)=0) or (not Assigned(adata)) then
+  exit;
+ size:=Font.Size/CONS_PDFRES*FResolution;
+ // Without the descent: the leading of the font is over its ascent
+ baseline:=(adata.Height-Abs(adata.Descent))/1000*size;
+ lineheight:=adata.Height/1000*size;
+ family:=Font.GetFontFamily;
+ wfontname:=Font.WFontName;
+ lfontname:=Font.LFontName;
+ bold:=Font.Bold;
+ italic:=Font.Italic;
+ for i:=0 to High(lInfo.Glyphs) do
+ begin
+  adata:=GlyphFontData(lInfo.Glyphs[i],family,bold,italic,size);
+  if Assigned(adata) then
+  begin
+   baseline:=Max(baseline,(adata.Height-Abs(adata.Descent))/1000*size);
+   lineheight:=Max(lineheight,adata.Height/1000*size);
+  end;
+ end;
+ Font.WFontName:=wfontname;
+ Font.LFontName:=lfontname;
+ Font.Bold:=bold;
+ Font.Italic:=italic;
+ GetTTFontData;
+ ATop:=lInfo.TopPos-Round(baseline);
+ AHeight:=Round(lineheight);
+end;
+
 // The colors behind the texts of an HTML line: one rectangle for each stretch with
 // the same color, blanks included, as high as the letters of its fonts over the
 // baseline. X is the left edge of the line and Y its baseline
@@ -2542,19 +2609,7 @@ begin
    right:=right+Glyphs[i].XAdvance;
    if Glyphs[i].HasBackColor then
    begin
-    // The font of the glyph, as PDFCompatibleTextShaping selects it
-    if Glyphs[i].FontFamily<>'' then
-     Font.WFontName:=Glyphs[i].FontFamily
-    else
-     Font.WFontName:=family;
-    Font.LFontName:=Font.WFontName;
-    Font.Bold:=bold or ((Glyphs[i].Style and 1)>0);
-    Font.Italic:=italic or ((Glyphs[i].Style and 2)>0);
-    adata:=GetTTFontData;
-    size:=Font.Size;
-    if Glyphs[i].HasFontSize then
-     size:=Glyphs[i].FontSize;
-    size:=size/CONS_PDFRES*FResolution;
+    adata:=GlyphFontData(Glyphs[i],family,bold,italic,size);
     if not Assigned(adata) then
      ascent:=Max(ascent,size)
     else
