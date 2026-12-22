@@ -389,6 +389,22 @@ El JSON publicado es el que genera el script: su `CommunityDescription` por
 defecto ya es la que escribió Toni para el primer envío (con la IA y los
 ejemplos).
 
+### 4.0.25 (23-12-2026, commit 12af29e3)
+
+Publicado en `https://reportman.es/opm/`; los ficheros de la 4.0.24 quedan en la
+VM, en `~/webs/opm-anteriores/4.0.24`. Novedades para quien lo instala: los textos
+HTML con listas, tablas, fondos, alineación por párrafo y `{{{ }}}`; las letras que
+la fuente no tiene (árabe o japonés en cursiva); los códigos de barras; los esquemas
+locales escritos por la IA; las conexiones compartidas con .NET; maestro/detalle con
+datos en memoria; y el paquete vuelve a compilar en Windows. Un fichero nuevo,
+`rpdbxdotnet.pas`: zip de 201 ficheros, 5.825.091 bytes, MD5
+`86c946f0fa827a188b46e35a74294913`.
+
+Validado en Linux con la imagen `reportman-linux-builder` (`--ws=gtk2` y
+`--ws=qt6`, los tres paquetes desde el zip; los ejemplos, con gtk2) y en Windows
+con Lazarus 4.8 de 32 bits (`-Validate`, los tres paquetes y los ejemplos). macOS no
+se validó con el zip.
+
 ### 4.0.24 (18-11-2026, commit cf417dd2)
 
 Publicado en `https://reportman.es/opm/`; los ficheros de la 4.0.23 quedan en la
