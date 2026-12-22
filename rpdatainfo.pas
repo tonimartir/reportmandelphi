@@ -701,6 +701,9 @@ implementation
 
 
 uses
+{$IFNDEF FPC}
+ SqlTimSt,
+{$ENDIF}
 {$IFDEF USEBDE}
  rpeval,
 {$ENDIF}
@@ -6124,6 +6127,40 @@ end;
 
 
 {$IFDEF USERPDATASET}
+{$IFNDEF FPC}
+// The sum of two values of a grouped union: numbers and times are added, texts
+// joined, a date moves by a number of days or by a time. Without a sum with a
+// meaning the first value stays: two dates (their sum as numbers is a date of
+// the year 2152) and images, that can not be added. The same rule is in the C#
+// engine (AddUnionValues)
+function AddUnionValues(const avalue1,avalue2:Variant):Variant;
+
+ function IsDate(const avalue:Variant):boolean;
+ begin
+  Result:=(VarType(avalue)=varDate) or VarIsSQLTimeStamp(avalue);
+ end;
+
+var
+ date1,date2:TDateTime;
+begin
+ if VarIsArray(avalue1) or VarIsArray(avalue2) then
+  Result:=avalue1
+ else
+ if IsDate(avalue1) and IsDate(avalue2) then
+ begin
+  date1:=VarToDateTime(avalue1);
+  date2:=VarToDateTime(avalue2);
+  // The day 0 is a time without a date
+  if (Trunc(date1)<>0) and (Trunc(date2)<>0) then
+   Result:=avalue1
+  else
+   Result:=VarFromDateTime(date1+date2);
+ end
+ else
+  Result:=avalue1+avalue2;
+end;
+{$ENDIF}
+
 procedure CombineAddDataset(client:TRpMemDataSet;data:TDataset;group:boolean);
 var
  i,index:integer;
@@ -6198,7 +6235,7 @@ begin
          if client.Fields[i].IsNull then
           client.Fields[i].AsVariant:=data.Fields[i].AsVariant
          else
-          client.Fields[i].AsVariant:=client.Fields[i].AsVariant+data.Fields[i].AsVariant;
+          client.Fields[i].AsVariant:=AddUnionValues(client.Fields[i].AsVariant,data.Fields[i].AsVariant);
         end;
        end;
       end;
