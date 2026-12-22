@@ -1053,7 +1053,7 @@ begin
           begin
             astring := page.GetText(obj);
             rec.Left := Round(posx / dpix * TWIPS_PER_INCHESS);
-            rec.Top := Round(posy / dpix * TWIPS_PER_INCHESS);
+            rec.Top := Round(posy / dpiy * TWIPS_PER_INCHESS);
             rec.Right := rec.Left + obj.Width;
             rec.Bottom := rec.Top + obj.Height;
             if ((obj.Transparent) and (not selected)) then
