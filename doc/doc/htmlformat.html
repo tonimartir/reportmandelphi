@@ -243,8 +243,9 @@
   opt in.</p>
 
 <h3>Supported HTML tags</h3>
-<p>The inline parser recognizes the following tags. Everything is laid out as
-  inline text; there is no block layout.</p>
+<p>The following tags are recognized. The text is laid out in lines: lists,
+  headings and tables print as lines of text, without columns or margins of
+  their own.</p>
 <table border="1">
   <tr><th>Tag</th><th>Effect</th></tr>
   <tr><td><code>&lt;b&gt;</code>, <code>&lt;strong&gt;</code></td><td>Bold</td></tr>
@@ -253,9 +254,19 @@
   <tr><td><code>&lt;s&gt;</code>, <code>&lt;strike&gt;</code>, <code>&lt;del&gt;</code></td><td>Strikethrough</td></tr>
   <tr><td><code>&lt;br&gt;</code></td><td>Line break</td></tr>
   <tr><td><code>&lt;font face="Name" size="N" color="#RRGGBB"&gt;</code></td><td>Font family, size and color</td></tr>
-  <tr><td><code>&lt;span style="font-family:Name; font-size:Npt; color:#RRGGBB"&gt;</code></td><td>Font family, size and color</td></tr>
+  <tr><td><code>&lt;span style="font-family:Name; font-size:Npt; color:#RRGGBB"&gt;</code></td><td>Font family, size and color. The <code>style</code> of any other tag is read too</td></tr>
+  <tr><td><code>&lt;p&gt;</code>, <code>&lt;div&gt;</code> and the other blocks</td><td>A line each one</td></tr>
+  <tr><td><code>&lt;h1&gt;</code> to <code>&lt;h6&gt;</code></td><td>A bold line, from 18 to 10 points</td></tr>
+  <tr><td><code>&lt;ul&gt;</code>, <code>&lt;ol&gt;</code>, <code>&lt;li&gt;</code></td><td>A line per item, with its bullet or its number; nested lists are indented</td></tr>
+  <tr><td><code>&lt;table&gt;</code>, <code>&lt;tr&gt;</code>, <code>&lt;td&gt;</code>, <code>&lt;th&gt;</code></td><td>A line per row, its cells between bars: <code>1 | 2</code></td></tr>
+  <tr><td><code>&lt;a&gt;</code></td><td>The text of the link</td></tr>
 </table>
-<p>Colors accept <code>#RRGGBB</code>, <code>#RGB</code> or a color name. The HTML
+<p>Images, scripts and form controls are left out, and the text of any other tag is
+  printed without its format.</p>
+<p>Sizes are in points; <code>px</code> is read as points, and the sizes relative to
+  another one (<code>em</code>, <code>%</code>) are ignored. Colors accept
+  <code>#RRGGBB</code>, <code>#RGB</code>, a color name of CSS, <code>rgb()</code> or
+  <code>hsl()</code>. The HTML
   entities <code>&amp;nbsp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>,
   <code>&amp;amp;</code>, <code>&amp;quot;</code> and <code>&amp;#39;</code> are
   decoded.</p>
