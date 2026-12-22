@@ -1181,6 +1181,8 @@ type
     Style: Integer;           // 1 bold, 2 italic, 4 underline, 8 strikeout
     Color: Integer;
     HasColor: Boolean;
+    BackColor: Integer;
+    HasBackColor: Boolean;
   end;
 
   TRpCTGlyph = record
@@ -1265,7 +1267,7 @@ var
 
   procedure AddRange(const AText: UnicodeString; const AFamily: string;
     ABold, AItalic: Boolean; ASize: Double; AHasSize: Boolean; AStyle, AColor: Integer;
-    AHasColor: Boolean);
+    AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean);
   var
     q: Integer;
   begin
@@ -1284,6 +1286,8 @@ var
     ranges[q].Style := AStyle;
     ranges[q].Color := AColor;
     ranges[q].HasColor := AHasColor;
+    ranges[q].BackColor := ABackColor;
+    ranges[q].HasBackColor := AHasBackColor;
     plain := plain + AText;
   end;
 
@@ -1331,19 +1335,20 @@ begin
             AddRange(segText, seg.FontFamily, pdfFont.Bold or (hsBold in seg.Styles),
               pdfFont.Italic or (hsItalic in seg.Styles),
               IfThen(seg.HasFontSize, seg.FontSize, FontSize), seg.HasFontSize, p,
-              seg.Color, seg.HasColor)
+              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor)
           else
             AddRange(segText, baseName, pdfFont.Bold or (hsBold in seg.Styles),
               pdfFont.Italic or (hsItalic in seg.Styles),
               IfThen(seg.HasFontSize, seg.FontSize, FontSize), seg.HasFontSize, p,
-              seg.Color, seg.HasColor);
+              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor);
         end;
       finally
         segs.Free;
       end;
     end
     else
-      AddRange(Text, baseName, pdfFont.Bold, pdfFont.Italic, FontSize, False, 0, 0, False);
+      AddRange(Text, baseName, pdfFont.Bold, pdfFont.Italic, FontSize, False, 0, 0, False,
+        0, False);
     SetLength(charRange, Length(plain));
     for r := 0 to High(ranges) do
       for i := ranges[r].Start to ranges[r].Start + ranges[r].Len - 1 do
@@ -1556,6 +1561,8 @@ begin
                   gp.Style := ranges[r].Style;
                   gp.Color := ranges[r].Color;
                   gp.HasColor := ranges[r].HasColor;
+                  gp.BackColor := ranges[r].BackColor;
+                  gp.HasBackColor := ranges[r].HasBackColor;
                   lineInfo.Glyphs[i - a] := gp;
                   if face <> nil then
                   begin

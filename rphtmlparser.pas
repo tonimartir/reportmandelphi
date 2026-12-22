@@ -25,10 +25,15 @@ type
     FHasFontSize: Boolean;
     FColor: Integer;
     FHasColor: Boolean;
+    FBackColor: Integer;
+    FHasBackColor: Boolean;
   public
     constructor Create(const AText: string; AStyles: THtmlStyles;
       const AFontFamily: string = ''; AFontSize: Single = 0; AHasFontSize: Boolean = False;
-      AColor: Integer = 0; AHasColor: Boolean = False);
+      AColor: Integer = 0; AHasColor: Boolean = False;
+      ABackColor: Integer = 0; AHasBackColor: Boolean = False);
+    { A copy with another text }
+    function CloneWithText(const AText: string): THtmlSegment;
     property Text: string read FText write FText;
     property Styles: THtmlStyles read FStyles write FStyles;
     property FontFamily: string read FFontFamily write FFontFamily;
@@ -36,6 +41,9 @@ type
     property HasFontSize: Boolean read FHasFontSize write FHasFontSize;
     property Color: Integer read FColor write FColor;
     property HasColor: Boolean read FHasColor write FHasColor;
+    { The color behind the text, as Color }
+    property BackColor: Integer read FBackColor write FBackColor;
+    property HasBackColor: Boolean read FHasBackColor write FHasBackColor;
   end;
 
   { A list of HTML segments }
@@ -44,13 +52,16 @@ type
 
 { Parses an HTML string into a list of segments with applied styles.
   Supports <b>, <strong>, <i>, <em>, <u>, <s>, <strike>, <del>, <br>,
-  <font face="..." size="..." color="..."> and the font-family, font-size and
-  color of the style of any tag. Lists, headings, links and tables are lines of
+  <font face="..." size="..." color="...">, <mark> and the font-family, font-size,
+  color and background-color of the style of any tag. Lists, headings, links and tables are lines of
   text: an item with its marker, a row with its cells between bars.
   Decodes basic HTML entities.
   The same rules, and the same cases to test them (tests/html_parser_test), as
   HtmlTextParser in the .NET engine and htmltext.ts in the JavaScript one. }
 function ParseHtml(const AText: string; const DefaultFontFamily: string = ''): THtmlSegmentList;
+
+{ A color of a segment as #RRGGBB }
+function HtmlColorText(AColor: Integer): string;
 
 implementation
 
@@ -61,7 +72,7 @@ uses
 
 constructor THtmlSegment.Create(const AText: string; AStyles: THtmlStyles;
   const AFontFamily: string; AFontSize: Single; AHasFontSize: Boolean;
-  AColor: Integer; AHasColor: Boolean);
+  AColor: Integer; AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean);
 begin
   FText := AText;
   FStyles := AStyles;
@@ -70,6 +81,20 @@ begin
   FHasFontSize := AHasFontSize;
   FColor := AColor;
   FHasColor := AHasColor;
+  FBackColor := ABackColor;
+  FHasBackColor := AHasBackColor;
+end;
+
+function THtmlSegment.CloneWithText(const AText: string): THtmlSegment;
+begin
+  Result := THtmlSegment.Create(AText, FStyles, FFontFamily, FFontSize, FHasFontSize,
+    FColor, FHasColor, FBackColor, FHasBackColor);
+end;
+
+function HtmlColorText(AColor: Integer): string;
+begin
+  Result := '#' + IntToHex(AColor and $FF, 2) + IntToHex((AColor shr 8) and $FF, 2) +
+    IntToHex((AColor shr 16) and $FF, 2);
 end;
 
 const
@@ -346,6 +371,41 @@ begin
   Result := True;
 end;
 
+{ The color of background or background-color. A transparent one, an image or a
+  value that is not known say nothing: the text keeps the one of its container }
+function ParseBackground(const AValue: string; out AColor: Integer): Boolean;
+
+  function ParseOpaque(const S: string): Boolean;
+  begin
+    // #RGBA and #RRGGBBAA with no opacity
+    Result := not ((Copy(S, 1, 1) = '#') and
+      (((Length(S) = 5) and (S[5] = '0')) or ((Length(S) = 9) and (Copy(S, 8, 2) = '00')))) and
+      ParseColor(S, AColor);
+  end;
+
+var
+  P, First: Integer;
+begin
+  Result := ParseOpaque(AValue);
+  // The parts of the value of background: colors, images, positions...
+  P := 1;
+  while (not Result) and (P <= Length(AValue)) do
+  begin
+    while (P <= Length(AValue)) and IsBlankChar(AValue[P]) do
+      Inc(P);
+    First := P;
+    while (P <= Length(AValue)) and not IsBlankChar(AValue[P]) and (AValue[P] <> '(') do
+      Inc(P);
+    if (P <= Length(AValue)) and (AValue[P] = '(') then
+    begin
+      while (P <= Length(AValue)) and (AValue[P] <> ')') do
+        Inc(P);
+      Inc(P);
+    end;
+    Result := (P > First) and ParseOpaque(Copy(AValue, First, P - First));
+  end;
+end;
+
 { A font-size in points. A pixel is a point, as it has always been in the
   reports. A size relative to the one of the item (em, %) is not known here:
   the text keeps its size }
@@ -417,6 +477,8 @@ type
     HasFontSize: Boolean;
     Color: Integer;
     HasColor: Boolean;
+    BackColor: Integer;
+    HasBackColor: Boolean;
   end;
 
   THtmlNode = class;
@@ -1190,6 +1252,8 @@ begin
     else
     if not InTags(LName, TAGS_INLINE) then
     begin
+      if LName = 'mark' then
+        ANode.InheritStyle('background-color:yellow');
       if LName = 'ins' then
         LName := 'u'
       else
@@ -1503,6 +1567,14 @@ var
     AFormat.HasColor := True;
   end;
 
+  procedure SetBackground(const AValue: string);
+  begin
+    if not ParseBackground(AValue, LColor) then
+      Exit;
+    AFormat.BackColor := LColor;
+    AFormat.HasBackColor := True;
+  end;
+
 begin
   if (ANode.Name = 'b') or (ANode.Name = 'strong') then
     Include(AFormat.Styles, hsBold)
@@ -1549,7 +1621,10 @@ begin
     end
     else
     if Prop = 'color' then
-      SetColor(Value);
+      SetColor(Value)
+    else
+    if (Prop = 'background-color') or (Prop = 'background') then
+      SetBackground(Value);
   end;
 end;
 
@@ -1575,14 +1650,16 @@ var
          and (LastSeg.FontSize = AFormat.FontSize)
          and (LastSeg.HasFontSize = AFormat.HasFontSize)
          and (LastSeg.Color = AFormat.Color)
-         and (LastSeg.HasColor = AFormat.HasColor) then
+         and (LastSeg.HasColor = AFormat.HasColor)
+         and (LastSeg.BackColor = AFormat.BackColor)
+         and (LastSeg.HasBackColor = AFormat.HasBackColor) then
       begin
         LastSeg.Text := LastSeg.Text + Text;
         Exit;
       end;
     end;
     Segments.Add(THtmlSegment.Create(Text, AFormat.Styles, AFormat.FontFamily, AFormat.FontSize,
-      AFormat.HasFontSize, AFormat.Color, AFormat.HasColor));
+      AFormat.HasFontSize, AFormat.Color, AFormat.HasColor, AFormat.BackColor, AFormat.HasBackColor));
   end;
 
   procedure AddNode(ANode: THtmlNode; const AFormat: THtmlFormat);
@@ -1617,6 +1694,8 @@ begin
   Format.HasFontSize := False;
   Format.Color := 0;
   Format.HasColor := False;
+  Format.BackColor := 0;
+  Format.HasBackColor := False;
 
   Document := THtmlDocument.Create;
   try

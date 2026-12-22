@@ -182,8 +182,7 @@ uses rpbasereport,Math,rphtmlparser;
 
 function CloneHtmlSegment(Segment:THtmlSegment):THtmlSegment;
 begin
- Result:=THtmlSegment.Create(Segment.Text,Segment.Styles,Segment.FontFamily,
-  Segment.FontSize,Segment.HasFontSize,Segment.Color,Segment.HasColor);
+ Result:=Segment.CloneWithText(Segment.Text);
 end;
 
 function GetTotalPlainTextLength(Segments:THtmlSegmentList):Integer;
@@ -339,6 +338,9 @@ begin
     +IntToHex((ColorValue shr 16) and $FF,2)+'">'
     +HtmlSegment+'</font>';
   end;
+
+  if Segment.HasBackColor then
+   HtmlSegment:='<span style="background-color:'+HtmlColorText(Segment.BackColor)+'">'+HtmlSegment+'</span>';
 
   StyleText:=HtmlSegmentToTextStyle(Segment);
   if Length(StyleText)>0 then

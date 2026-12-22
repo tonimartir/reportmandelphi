@@ -1,8 +1,8 @@
 # The cases of the HTML reader, the same file in the three engines: C# (tests/HtmlTextParserTest),
 # TypeScript (typescript/packages/reportman-metafile/test) and Delphi / Lazarus (tests/html_parser_test
 # in its repository). "> " is the HTML, with \n for a line feed; "= " the runs, one in each [...]:
-# the text and {format}, B bold, I italic, U underline, S strike out, f= font, z= size in points and
-# c= color as BGR. The C# test writes the results again with --write: review them before keeping them.
+# the text and {format}, B bold, I italic, U underline, S strike out, f= font, z= size in points, c= color
+# and b= background as BGR. The C# test writes the results again with --write: review them before keeping them.
 
 > plain text
 = [plain text]
@@ -170,7 +170,7 @@
 = [x]
 
 > <span style="background-color:yellow">x</span>
-= [x]
+= [x{b=00FFFF}]
 
 > <span style="color:red"><span style="color:inherit">x</span></span>
 = [x{c=0000FF}]
@@ -254,7 +254,7 @@
 = [see ][link{c=0000FF}][.]
 
 > <ins>i</ins><mark>m</mark><code>c</code>H<sub>2</sub>O
-= [i{U}][mcH2O]
+= [i{U}][m{b=00FFFF}][cH2O]
 
 > x <unknown>y</unknown> z
 = [x y z]
@@ -384,3 +384,138 @@
 
 > <b >a</b >b
 = [a{B}][b]
+
+> <span style="background-color:#1f4e9e;color:#ffffff">white</span> x
+= [white{c=FFFFFF b=9E4E1F}][ x]
+
+> <span style="color:#ffffff;background-color:#1f4e9e">white</span>
+= [white{c=FFFFFF b=9E4E1F}]
+
+> <span style="background-color:red">x</span>
+= [x{b=0000FF}]
+
+> <span style="BACKGROUND-COLOR: RED">x</span>
+= [x{b=0000FF}]
+
+> <span style="background:#1f4e9e">x</span>
+= [x{b=9E4E1F}]
+
+> <span style="background: rgb(31, 78, 158)">x</span>
+= [x{b=9E4E1F}]
+
+> <span style="background-color:rgb(31,78,158)">x</span>
+= [x{b=9E4E1F}]
+
+> <span style="background-color:rgb(31 78 158)">x</span>
+= [x{b=9E4E1F}]
+
+> <span style="background-color:hsl(120,100%,50%)">x</span>
+= [x{b=00FF00}]
+
+> <span style="background-color:#abc">x</span>
+= [x{b=CCBBAA}]
+
+> <span style="background-color:#ffffff">x</span>
+= [x{b=FFFFFF}]
+
+> <span style="background-color:#000000">x</span>
+= [x{b=000000}]
+
+> <span style="background-color:black">x</span>
+= [x{b=000000}]
+
+> <span style="background:#ffff00 url(x.png) no-repeat 0 0">x</span>
+= [x{b=00FFFF}]
+
+> <span style="background:rgb(255, 255, 0) none repeat scroll 0% 0%">x</span>
+= [x{b=00FFFF}]
+
+> <span style="background:url(red.png)">x</span>
+= [x]
+
+> <span style="background:none">x</span>
+= [x]
+
+> <span style="background-color:yellow">a<span style="background-color:transparent">b</span>c</span>
+= [abc{b=00FFFF}]
+
+> <span style="background-color:yellow">a<span style="background-color:rgba(255,0,0,0)">b</span>c</span>
+= [abc{b=00FFFF}]
+
+> <span style="background-color:yellow">a<span style="background-color:#ff000000">b</span><span style="background-color:#f000">c</span></span>
+= [abc{b=00FFFF}]
+
+> <span style="background-color:yellow">a<span style="background-color:nocolor">b</span></span>
+= [ab{b=00FFFF}]
+
+> <span style="background-color:yellow">a<span style="background-color:inherit">b</span></span>
+= [ab{b=00FFFF}]
+
+> <span style="background-color:rgba(255,0,0,0.5)">x</span>
+= [x{b=0000FF}]
+
+> <span style="background-color:red;background-color:nocolor">x</span>
+= [x{b=0000FF}]
+
+> <span style="background-color:red;background:url(x.png)">x</span>
+= [x{b=0000FF}]
+
+> <span style="background:red;background-color:blue">x</span>
+= [x{b=FF0000}]
+
+> <span style="background-color:blue;background:red">x</span>
+= [x{b=0000FF}]
+
+> <span style="background-color:red !important;color:blue">x</span>
+= [x{c=FF0000 b=0000FF}]
+
+> <span style="background-color:yellow">a <b>b</b> <span style="color:red">c</span></span> d
+= [a {b=00FFFF}][b{B b=00FFFF}][ {b=00FFFF}][c{c=0000FF b=00FFFF}][ d]
+
+> <span style="background-color:yellow">a</span><span style="background-color:yellow">b</span>
+= [ab{b=00FFFF}]
+
+> <span style="background-color:yellow">a</span><span style="background-color:#ffff01">b</span>
+= [a{b=00FFFF}][b{b=01FFFF}]
+
+> <span style="background-color:#000000">a</span>b
+= [a{b=000000}][b]
+
+> <span style="background-color:yellow">a<br>b</span>c
+= [a\nb{b=00FFFF}][c]
+
+> <p style="background-color:yellow">one</p><p>two</p>
+= [one{b=00FFFF}][\ntwo\n]
+
+> <div style="background-color:yellow"><p>one</p><p style="background-color:lime">two</p></div>
+= [one\n{b=00FFFF}][two{b=00FF00}][\n{b=00FFFF}][\n]
+
+> a <mark>b</mark> c
+= [a ][b{b=00FFFF}][ c]
+
+> a <mark style="background-color:lime">b</mark> c
+= [a ][b{b=00FF00}][ c]
+
+> a <mark style="background-color:transparent">b</mark> c
+= [a ][b{b=00FFFF}][ c]
+
+> <mark style="color:red">b</mark>
+= [b{c=0000FF b=00FFFF}]
+
+> <h2 style="background-color:yellow">Title</h2>
+= [Title{B z=16 b=00FFFF}][\n]
+
+> <ul style="background-color:yellow"><li>a</li><li style="background-color:lime">b</li></ul>
+= [  • a{b=00FFFF}][\n][  • b{b=00FF00}][\n]
+
+> <table><tr style="background-color:yellow"><td>a</td><td style="background-color:lime">b</td></tr></table>
+= [a | {b=00FFFF}][b{b=00FF00}][\n]
+
+> <table style="background-color:yellow"><tr><td>a</td><td>b</td></tr></table>
+= [a | b{b=00FFFF}][\n]
+
+> <font color="red" style="background-color:yellow">x</font>
+= [x{c=0000FF b=00FFFF}]
+
+> <section style="background-color:yellow">x</section>
+= [x{b=00FFFF}][\n]

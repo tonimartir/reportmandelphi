@@ -245,6 +245,8 @@ type
     procedure DrawGlyphRuns(Canvas: TCanvas; const linfo: TRpLineInfo;
       const allPixPos, allDx: TIntegerDynArray; nposy: Integer; aintdpiy: Integer;
       BaseFontStyle: Integer; ptFontSize: Integer = 0);
+    procedure DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
+      const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle, ptFontSize: integer);
     procedure TextRectJustifyGlyphs(Canvas: TCanvas; const ARect: TRect; Text: WideString;
       const larray: TRpLineInfoArray; Alignment: integer; posy: integer;
       aintdpix, aintdpiy: integer; RightToLeft: Boolean = False; ptFontSize: Integer = 0);
@@ -1758,6 +1760,93 @@ begin
 {$ENDIF}
 end;
 
+// Paints the colors behind the texts of an HTML line before its glyphs: one
+// rectangle for each stretch with the same color, blanks included, as high as the
+// letters of its fonts over the baseline (TRpPDFCanvas.TextBackgrounds). Only
+// Windows draws with GDI: the engine renderer paints them elsewhere
+procedure TRpGDIDriver.DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
+  const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle, ptFontSize: integer);
+{$IFDEF MSWINDOWS}
+var
+  i, first, baseline: integer;
+  found: boolean;
+  origFont: TFont;
+  tm: TTextMetric;
+  rect: TRect;
+  fontStyle: TFontStyles;
+  fontSize: Double;
+
+  procedure SelectFont;
+  begin
+    SelectObject(Canvas.Handle, Canvas.Font.Handle);
+    GetTextMetrics(Canvas.Handle, tm);
+  end;
+
+begin
+  found := False;
+  for i := 0 to High(linfo.Glyphs) do
+    found := found or linfo.Glyphs[i].HasBackColor;
+  if not found then
+    exit;
+  origFont := TFont.Create;
+  try
+    origFont.Assign(Canvas.Font);
+    if ptFontSize <= 0 then
+      ptFontSize := Canvas.Font.Size;
+    // The baseline of the line, as DrawGlyphRuns takes it
+    Canvas.Font.Height := -Round(ptFontSize * aintdpiy / 72);
+    SelectFont;
+    baseline := Round(nposy * aintdpiy / 1440) + tm.tmAscent;
+    i := 0;
+    while i <= High(linfo.Glyphs) do
+    begin
+      first := i;
+      rect := Classes.Rect(allPixPos[i], baseline, allPixPos[i], baseline);
+      while (i <= High(linfo.Glyphs)) and
+        (linfo.Glyphs[i].HasBackColor = linfo.Glyphs[first].HasBackColor) and
+        (linfo.Glyphs[i].BackColor = linfo.Glyphs[first].BackColor) do
+      begin
+        rect.Right := allPixPos[i] + allDx[i];
+        if linfo.Glyphs[i].HasBackColor then
+        begin
+          fontStyle := [];
+          if ((BaseFontStyle or linfo.Glyphs[i].Style) and 1) > 0 then
+            Include(fontStyle, fsBold);
+          if ((BaseFontStyle or linfo.Glyphs[i].Style) and 2) > 0 then
+            Include(fontStyle, fsItalic);
+          Canvas.Font.Style := fontStyle;
+          if linfo.Glyphs[i].FontFamily <> '' then
+            Canvas.Font.Name := linfo.Glyphs[i].FontFamily
+          else
+            Canvas.Font.Name := origFont.Name;
+          fontSize := ptFontSize;
+          if linfo.Glyphs[i].HasFontSize then
+            fontSize := linfo.Glyphs[i].FontSize;
+          Canvas.Font.Height := -Round(fontSize * aintdpiy / 72);
+          SelectFont;
+          rect.Top := Min(rect.Top, baseline - tm.tmAscent);
+          rect.Bottom := Max(rect.Bottom, baseline + tm.tmDescent);
+        end;
+        Inc(i);
+      end;
+      if linfo.Glyphs[first].HasBackColor then
+      begin
+        Canvas.Brush.Style := bsSolid;
+        Canvas.Brush.Color := TColor(linfo.Glyphs[first].BackColor);
+        Canvas.FillRect(rect);
+      end;
+    end;
+    Canvas.Font.Assign(origFont);
+    SelectFont;
+  finally
+    origFont.Free;
+  end;
+end;
+{$ELSE}
+begin
+end;
+{$ENDIF}
+
 procedure TRpGDIDriver.TextRectJustifyGlyphs(Canvas: TCanvas; const ARect: TRect; Text: WideString;
   const larray: TRpLineInfoArray; Alignment: integer; posy: integer;
   aintdpix, aintdpiy: integer; RightToLeft: Boolean; ptFontSize: Integer = 0);
@@ -2037,6 +2126,8 @@ begin
       begin
         ComputeGlyphPixPositions(larray[i], Alignment, ARect, aintdpix, allPixPos, allDx);
         nposy := posy + larray[i].TopPos - ascent;
+        if IsHtml then
+          DrawGlyphBackgrounds(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle, ptFontSize);
         DrawGlyphRuns(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle, ptFontSize);
       end
       else
@@ -2681,6 +2772,17 @@ begin
 end;
 
 procedure TRpTextPainter.FillRectTw(x1, y1, x2, y2: Double; AColor: TColor);
+var
+  corners: array[0..3] of TPoint;
+
+  procedure SetCorner(AIndex: Integer; fx, fy: Double);
+  var
+    dx, dy: Double;
+  begin
+    FrameToDev(fx, fy, dx, dy);
+    corners[AIndex] := Point(Round(dx), Round(dy));
+  end;
+
 begin
 {$IFDEF RPLCLCAIRO}
   if FUseCairo then
@@ -2694,6 +2796,17 @@ begin
 {$ENDIF}
   FCanvas.Brush.Style := bsSolid;
   FCanvas.Brush.Color := AColor;
+  if FRotated then
+  begin
+    SetCorner(0, x1, y1);
+    SetCorner(1, x2, y1);
+    SetCorner(2, x2, y2);
+    SetCorner(3, x1, y2);
+    FCanvas.Pen.Style := psClear;
+    FCanvas.Polygon(corners);
+    FCanvas.Pen.Style := psSolid;
+    exit;
+  end;
   FCanvas.FillRect(Rect(Round(DevX(x1)), Round(DevY(y1)), Round(DevX(x2)),
     Round(DevY(y2))));
 end;
@@ -2992,6 +3105,7 @@ var
   inUnderline, inStrikeOut, isLast, gUnderline, gStrikeOut: Boolean;
   ulFontSz, soFontSz, gFontSz: Single;
   lineY: Double;
+  backs: TRpTextBackgrounds;
 
   procedure FlushRun;
   begin
@@ -3062,6 +3176,14 @@ begin
     runFont.FileName := '';
     runFont.FaceIndex := -1;
     runColor := baseColor;
+    if IsHtml then
+    begin
+      // The colors behind the texts, before them
+      backs := pc.TextBackgrounds(Round(ox), Round(baseline), linfo.Glyphs);
+      for i := 0 to High(backs) do
+        painter.FillRectTw(backs[i].Left, backs[i].Top, backs[i].Right, backs[i].Bottom,
+          TColor(backs[i].Color));
+    end;
     if shaped then
     begin
       cursor := 0;

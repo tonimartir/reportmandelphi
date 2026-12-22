@@ -140,6 +140,9 @@ type
    Style: Integer;
    Color: Integer;
    HasColor: Boolean;
+   // The color behind the glyph (HTML text)
+   BackColor: Integer;
+   HasBackColor: Boolean;
  end;
  TGlyphPosArray = array of TGlyphPos;
  TRpLineInfo=record

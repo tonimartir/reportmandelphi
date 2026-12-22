@@ -128,6 +128,12 @@ type
    destructor Destroy; override;
  end;
 
+ // A color behind a stretch of an HTML line, in twips
+ TRpTextBackground=record
+  Left,Top,Right,Bottom,Color:integer;
+ end;
+ TRpTextBackgrounds=array of TRpTextBackground;
+
  TRpPDFCanvas=class(TObject)
   private
    FInfoProvider:TRpInfoProvider;
@@ -188,6 +194,8 @@ type
    procedure TextRect(ARect: TRect; Text: Widestring;
                        Alignment: integer; Clipping: boolean;
                        Wordbreak:boolean;Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean=False);
+   function TextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray):TRpTextBackgrounds;
+   procedure DrawTextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray);
    procedure Rectangle(x1,y1,x2,y2:Integer);
    procedure DrawImage(rec:TRect;abitmap:TStream;dpires:integer;
     tile:boolean;clip:boolean;intimageindex:integer);
@@ -346,6 +354,8 @@ procedure GetBitmapInfo (stream:TStream; var width, height, imagesize:integer;FM
 procedure GetJPegInfo(astream:TStream;var width,height:integer;var format:string);
 
 implementation
+
+uses Math;
 
 // The font data readers of the CFF fonts (below, with ShapedGlyphCode)
 function SfntDirectory(m:TMemoryStream;ADirectoryOffset,AFontIndex:integer):Int64; forward;
@@ -2448,6 +2458,114 @@ end;
 
 
 
+// The colors behind the texts of an HTML line: one rectangle for each stretch with
+// the same color, blanks included, as high as the letters of its fonts over the
+// baseline. X is the left edge of the line and Y its baseline
+function TRpPDFCanvas.TextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray):TRpTextBackgrounds;
+var
+ i,first,left,right,count:integer;
+ found:boolean;
+ family,wfontname,lfontname:WideString;
+ bold,italic:boolean;
+ adata:TRpTTFontData;
+ size,ascent,descent:double;
+begin
+ SetLength(Result,0);
+ found:=false;
+ for i:=0 to High(Glyphs) do
+  found:=found or Glyphs[i].HasBackColor;
+ if not found then
+  exit;
+ family:=Font.GetFontFamily;
+ wfontname:=Font.WFontName;
+ lfontname:=Font.LFontName;
+ bold:=Font.Bold;
+ italic:=Font.Italic;
+ count:=0;
+ left:=X;
+ i:=0;
+ while i<=High(Glyphs) do
+ begin
+  first:=i;
+  right:=left;
+  ascent:=0;
+  descent:=0;
+  while (i<=High(Glyphs)) and (Glyphs[i].HasBackColor=Glyphs[first].HasBackColor) and
+   (Glyphs[i].BackColor=Glyphs[first].BackColor) do
+  begin
+   right:=right+Glyphs[i].XAdvance;
+   if Glyphs[i].HasBackColor then
+   begin
+    // The font of the glyph, as PDFCompatibleTextShaping selects it
+    if Glyphs[i].FontFamily<>'' then
+     Font.WFontName:=Glyphs[i].FontFamily
+    else
+     Font.WFontName:=family;
+    Font.LFontName:=Font.WFontName;
+    Font.Bold:=bold or ((Glyphs[i].Style and 1)>0);
+    Font.Italic:=italic or ((Glyphs[i].Style and 2)>0);
+    adata:=GetTTFontData;
+    size:=Font.Size;
+    if Glyphs[i].HasFontSize then
+     size:=Glyphs[i].FontSize;
+    size:=size/CONS_PDFRES*FResolution;
+    if not Assigned(adata) then
+     ascent:=Max(ascent,size)
+    else
+    begin
+     ascent:=Max(ascent,adata.Ascent/1000*size);
+     descent:=Max(descent,Abs(adata.Descent)/1000*size);
+    end;
+   end;
+   Inc(i);
+  end;
+  if Glyphs[first].HasBackColor then
+  begin
+   SetLength(Result,count+1);
+   Result[count].Left:=left;
+   Result[count].Right:=right;
+   Result[count].Top:=Y-Round(ascent);
+   Result[count].Bottom:=Y+Round(descent);
+   Result[count].Color:=Glyphs[first].BackColor;
+   Inc(count);
+  end;
+  left:=right;
+ end;
+ Font.WFontName:=wfontname;
+ Font.LFontName:=lfontname;
+ Font.Bold:=bold;
+ Font.Italic:=italic;
+ GetTTFontData;
+end;
+
+// Before the text of the line and outside its marked content: they are only
+// decoration
+procedure TRpPDFCanvas.DrawTextBackgrounds(X,Y:integer;const Glyphs:TGlyphPosArray);
+var
+ backs:TRpTextBackgrounds;
+ i,oldpenstyle,oldpencolor,oldbrushstyle,oldbrushcolor:integer;
+begin
+ backs:=TextBackgrounds(X,Y,Glyphs);
+ if Length(backs)=0 then
+  exit;
+ oldpenstyle:=PenStyle;
+ oldpencolor:=PenColor;
+ oldbrushstyle:=BrushStyle;
+ oldbrushcolor:=BrushColor;
+ PenStyle:=5;
+ BrushStyle:=0;
+ for i:=0 to High(backs) do
+ begin
+  PenColor:=backs[i].Color;
+  BrushColor:=backs[i].Color;
+  Rectangle(backs[i].Left,backs[i].Top,backs[i].Right,backs[i].Bottom);
+ end;
+ PenStyle:=oldpenstyle;
+ PenColor:=oldpencolor;
+ BrushStyle:=oldbrushstyle;
+ BrushColor:=oldbrushcolor;
+end;
+
 procedure TRpPDFCanvas.TextOut(X, Y: Integer; const Text: Widestring;LineWidth,
  Rotation:integer;RightToLeft:Boolean;lInfo: TRpLineInfo;IsHtml:Boolean);
 var
@@ -2535,6 +2653,8 @@ begin
 
 
  FFile.CheckPrinting;
+ if IsHtml then
+  DrawTextBackgrounds(X,Y,lInfo.Glyphs);
  if (Rotation<>0) then
  begin
   SaveGraph;

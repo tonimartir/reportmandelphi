@@ -53,6 +53,8 @@ begin
   end;
   if Segment.HasColor then
     Add('c=' + IntToHex(Segment.Color, 6));
+  if Segment.HasBackColor then
+    Add('b=' + IntToHex(Segment.BackColor, 6));
 end;
 
 // The runs of the other engines: here a new line is always a segment, there it

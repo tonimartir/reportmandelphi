@@ -1365,6 +1365,8 @@ begin
                  positions[k].HasFontSize := Seg.HasFontSize;
                  positions[k].Color := Seg.Color;
                  positions[k].HasColor := Seg.HasColor;
+                 positions[k].BackColor := Seg.BackColor;
+                 positions[k].HasBackColor := Seg.HasBackColor;
                end;
 
                // A segment that starts a word after a space of the previous segment

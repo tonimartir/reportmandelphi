@@ -470,6 +470,8 @@ var
   charFontSizes: array of Single;
   charHasFontSize: array of Boolean;
   charStyles: array of Integer;
+  charBackColors: array of Integer;
+  charHasBackColor: array of Boolean;
 {$IFDEF FPC}
   inTag: Boolean;
   firstStrongRTL: Boolean;
@@ -608,6 +610,8 @@ begin
   SetLength(charFontSizes, 0);
   SetLength(charHasFontSize, 0);
   SetLength(charStyles, 0);
+  SetLength(charBackColors, 0);
+  SetLength(charHasBackColor, 0);
 
   if IsHtml then
   begin
@@ -630,6 +634,8 @@ begin
       SetLength(charFontSizes, Length(PlainText));
       SetLength(charHasFontSize, Length(PlainText));
       SetLength(charStyles, Length(PlainText));
+      SetLength(charBackColors, Length(PlainText));
+      SetLength(charHasBackColor, Length(PlainText));
 {$IFDEF FPC}
       MapPos := 0;
       for Seg in Segments do
@@ -671,6 +677,8 @@ begin
             charFontSizes[ci] := FontSize;
           charHasFontSize[ci] := Seg.HasFontSize;
           charStyles[ci] := StyleVal;
+          charBackColors[ci] := Seg.BackColor;
+          charHasBackColor[ci] := Seg.HasBackColor;
         end;
         MapPos := MapPos + SegLen;
       end;
@@ -798,6 +806,8 @@ begin
           LineInfo.Glyphs[j].FontSize := charFontSizes[LineCluster];
           LineInfo.Glyphs[j].HasFontSize := charHasFontSize[LineCluster];
           LineInfo.Glyphs[j].Style := charStyles[LineCluster];
+          LineInfo.Glyphs[j].BackColor := charBackColors[LineCluster];
+          LineInfo.Glyphs[j].HasBackColor := charHasBackColor[LineCluster];
         end;
         if (maxLineCluster<LineCluster) then
           maxLineCluster:=LineCluster;
