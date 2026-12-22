@@ -3105,6 +3105,7 @@ var
   decCursor, ulStartX, soStartX, ulEndX, soEndX: Double;
   inUnderline, inStrikeOut, isLast, gUnderline, gStrikeOut: Boolean;
   ulFontSz, soFontSz, gFontSz: Single;
+  ulColor, soColor: TColor;
   lineY: Double;
   backs: TRpTextBackgrounds;
 
@@ -3282,6 +3283,8 @@ begin
       soStartX := 0;
       ulFontSz := baseSize;
       soFontSz := baseSize;
+      ulColor := baseColor;
+      soColor := baseColor;
       fontSizeOffset := Round(baseSize * 20);
       n := Length(linfo.Glyphs);
       for i := 0 to n do
@@ -3290,20 +3293,24 @@ begin
         gUnderline := False;
         gStrikeOut := False;
         gFontSz := baseSize;
+        gColor := baseColor;
         if not isLast then
         begin
           gUnderline := (linfo.Glyphs[i].Style and 4) > 0;
           gStrikeOut := (linfo.Glyphs[i].Style and 8) > 0;
           if linfo.Glyphs[i].HasFontSize then
             gFontSz := linfo.Glyphs[i].FontSize;
+          if linfo.Glyphs[i].HasColor then
+            gColor := TColor(linfo.Glyphs[i].Color);
         end;
         if gUnderline and (not inUnderline) then
         begin
           inUnderline := True;
           ulStartX := ox + decCursor;
           ulFontSz := gFontSz;
+          ulColor := gColor;
         end
-        else if ((not gUnderline) or isLast) and inUnderline then
+        else if ((not gUnderline) or isLast or (gColor <> ulColor)) and inUnderline then
         begin
           ulEndX := ox + decCursor;
           if gUnderline and isLast then
@@ -3311,12 +3318,13 @@ begin
           penw := Round(ulFontSz * 20 * CONS_UNDERLINEWIDTH);
           posline := Round(CONS_UNDERLINEPOS * (ulFontSz * 20));
           painter.LineTw(Round(ulStartX), lineY - fontSizeOffset + posline, Round(ulEndX),
-            lineY - fontSizeOffset + posline, penw, baseColor);
+            lineY - fontSizeOffset + posline, penw, ulColor);
           inUnderline := gUnderline;
           if gUnderline then
           begin
+            // The same line in the color of the next text
             ulStartX := ox + decCursor;
-            ulFontSz := gFontSz;
+            ulColor := gColor;
           end;
         end;
         if gStrikeOut and (not inStrikeOut) then
@@ -3324,8 +3332,9 @@ begin
           inStrikeOut := True;
           soStartX := ox + decCursor;
           soFontSz := gFontSz;
+          soColor := gColor;
         end
-        else if ((not gStrikeOut) or isLast) and inStrikeOut then
+        else if ((not gStrikeOut) or isLast or (gColor <> soColor)) and inStrikeOut then
         begin
           soEndX := ox + decCursor;
           if gStrikeOut and isLast then
@@ -3333,12 +3342,13 @@ begin
           penw := Round(soFontSz * 20 * CONS_UNDERLINEWIDTH);
           posline := Round(CONS_STRIKEOUTPOS * (soFontSz * 20));
           painter.LineTw(Round(soStartX), lineY - fontSizeOffset + posline, Round(soEndX),
-            lineY - fontSizeOffset + posline, penw, baseColor);
+            lineY - fontSizeOffset + posline, penw, soColor);
           inStrikeOut := gStrikeOut;
           if gStrikeOut then
           begin
+            // The same line in the color of the next text
             soStartX := ox + decCursor;
-            soFontSz := gFontSz;
+            soColor := gColor;
           end;
         end;
         if not isLast then

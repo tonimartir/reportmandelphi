@@ -2623,6 +2623,7 @@ var
  soStartX: Double;
  ulFontSz: Single;
  soFontSz: Single;
+ ulColor,soColor,gColor: Integer;
  fontSizeOffset: Integer;
  gCount: Integer;
  gi: Integer;
@@ -2770,6 +2771,8 @@ begin
   soStartX := 0;
   ulFontSz := FFont.Size;
   soFontSz := FFont.Size;
+  ulColor := FFont.Color;
+  soColor := FFont.Color;
   fontSizeOffset := Round(FFont.Size / CONS_PDFRES * FResolution);
   gCount := Length(lInfo.Glyphs);
 
@@ -2779,6 +2782,7 @@ begin
    gUnderline := False;
    gStrikeOutDec := False;
    gFontSz := FFont.Size;
+   gColor := FFont.Color;
 
    if not isLast then
    begin
@@ -2786,6 +2790,8 @@ begin
     gStrikeOutDec := (lInfo.Glyphs[gi].Style and 8) > 0;
     if lInfo.Glyphs[gi].HasFontSize then
      gFontSz := lInfo.Glyphs[gi].FontSize;
+    if lInfo.Glyphs[gi].HasColor then
+     gColor := lInfo.Glyphs[gi].Color;
    end;
 
    // Underline segment tracking
@@ -2794,22 +2800,24 @@ begin
     inUnderline := True;
     ulStartX := X + decCursor;
     ulFontSz := gFontSz;
+    ulColor := gColor;
    end
-   else if ((not gUnderline) or isLast) and inUnderline then
+   else if ((not gUnderline) or isLast or (gColor <> ulColor)) and inUnderline then
    begin
     ulEndX := X + decCursor;
     if gUnderline and isLast then
      ulEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((ulFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=ulColor;
     PosLine:=Round(CONS_UNDERLINEPOS*(ulFontSz/CONS_PDFRES*FResolution));
     Line(Round(ulStartX),Y-fontSizeOffset+PosLine,Round(ulEndX),Y-fontSizeOffset+PosLine);
     inUnderline := gUnderline;
     if gUnderline then
     begin
+     // The same line in the color of the next text
      ulStartX := X + decCursor;
-     ulFontSz := gFontSz;
+     ulColor := gColor;
     end;
    end;
 
@@ -2819,22 +2827,24 @@ begin
     inStrikeOutDec := True;
     soStartX := X + decCursor;
     soFontSz := gFontSz;
+    soColor := gColor;
    end
-   else if ((not gStrikeOutDec) or isLast) and inStrikeOutDec then
+   else if ((not gStrikeOutDec) or isLast or (gColor <> soColor)) and inStrikeOutDec then
    begin
     soEndX := X + decCursor;
     if gStrikeOutDec and isLast then
      soEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((soFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=soColor;
     PosLine:=Round(CONS_STRIKEOUTPOS*(soFontSz/CONS_PDFRES*FResolution));
     Line(Round(soStartX),Y-fontSizeOffset+PosLine,Round(soEndX),Y-fontSizeOffset+PosLine);
     inStrikeOutDec := gStrikeOutDec;
     if gStrikeOutDec then
     begin
+     // The same line in the color of the next text
      soStartX := X + decCursor;
-     soFontSz := gFontSz;
+     soColor := gColor;
     end;
    end;
 
@@ -2852,6 +2862,8 @@ begin
   var soStartX: Double := 0;
   var ulFontSz: Single := FFont.Size;
   var soFontSz: Single := FFont.Size;
+  var ulColor: Integer := FFont.Color;
+  var soColor: Integer := FFont.Color;
   var fontSizeOffset: Integer := Round(FFont.Size / CONS_PDFRES * FResolution);
   var gCount: Integer := Length(lInfo.Glyphs);
 
@@ -2861,6 +2873,7 @@ begin
    var gUnderline: Boolean := False;
    var gStrikeOutDec: Boolean := False;
    var gFontSz: Single := FFont.Size;
+   var gColor: Integer := FFont.Color;
 
    if not isLast then
    begin
@@ -2868,6 +2881,8 @@ begin
     gStrikeOutDec := (lInfo.Glyphs[gi].Style and 8) > 0;
     if lInfo.Glyphs[gi].HasFontSize then
      gFontSz := lInfo.Glyphs[gi].FontSize;
+    if lInfo.Glyphs[gi].HasColor then
+     gColor := lInfo.Glyphs[gi].Color;
    end;
 
    // Underline segment tracking
@@ -2876,22 +2891,24 @@ begin
     inUnderline := True;
     ulStartX := X + decCursor;
     ulFontSz := gFontSz;
+    ulColor := gColor;
    end
-   else if ((not gUnderline) or isLast) and inUnderline then
+   else if ((not gUnderline) or isLast or (gColor <> ulColor)) and inUnderline then
    begin
     var ulEndX: Double := X + decCursor;
     if gUnderline and isLast then
      ulEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((ulFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=ulColor;
     PosLine:=Round(CONS_UNDERLINEPOS*(ulFontSz/CONS_PDFRES*FResolution));
     Line(Round(ulStartX),Y-fontSizeOffset+PosLine,Round(ulEndX),Y-fontSizeOffset+PosLine);
     inUnderline := gUnderline;
     if gUnderline then
     begin
+     // The same line in the color of the next text
      ulStartX := X + decCursor;
-     ulFontSz := gFontSz;
+     ulColor := gColor;
     end;
    end;
 
@@ -2901,22 +2918,24 @@ begin
     inStrikeOutDec := True;
     soStartX := X + decCursor;
     soFontSz := gFontSz;
+    soColor := gColor;
    end
-   else if ((not gStrikeOutDec) or isLast) and inStrikeOutDec then
+   else if ((not gStrikeOutDec) or isLast or (gColor <> soColor)) and inStrikeOutDec then
    begin
     var soEndX: Double := X + decCursor;
     if gStrikeOutDec and isLast then
      soEndX := X + decCursor + lInfo.Glyphs[gi-1].XAdvance;
     PenStyle:=0;
     PenWidth:=Round((soFontSz/CONS_PDFRES*FResolution)*CONS_UNDERLINEWIDTH);
-    PenColor:=FFont.Color;
+    PenColor:=soColor;
     PosLine:=Round(CONS_STRIKEOUTPOS*(soFontSz/CONS_PDFRES*FResolution));
     Line(Round(soStartX),Y-fontSizeOffset+PosLine,Round(soEndX),Y-fontSizeOffset+PosLine);
     inStrikeOutDec := gStrikeOutDec;
     if gStrikeOutDec then
     begin
+     // The same line in the color of the next text
      soStartX := X + decCursor;
-     soFontSz := gFontSz;
+     soColor := gColor;
     end;
    end;
 
