@@ -298,7 +298,9 @@
   <code>&amp;gt;</code> for <code>&gt;</code> or <code>&amp;quot;</code> for a quote:
   <code>{{IIF(SALES.TOTAL&amp;gt;5,'high','low')}}</code>.</p>
 <p><b>Up to version 4.0.24</b> the value of <code>{{ }}</code> was read as HTML. A
-  report that prints HTML fields with two braces has to use three.</p>
+  report that prints with two braces a field that has HTML tags in its data has to
+  use three. Nothing changes for the tags written in the label or in the expression,
+  for the fields with plain text, nor for the fields joined with <code>+</code>.</p>
 
 <h3>Labels and expressions behave differently</h3>
 <p>Where you place the HTML and the <code>{{ }}</code> markers depends on the
@@ -309,16 +311,19 @@
   label text. For example, set the label text to:</p>
 <p><code>Customer: &lt;b&gt;{{CUSTOMER.NAME}}&lt;/b&gt;</code></p>
 <p><b>TRpExpression</b> &ndash; the HTML must be produced by the expression
-  itself, so a field value is inserted in one of two ways:</p>
-<ul>
-  <li>Concatenate the field inside the expression:
-    <code>'&lt;b&gt;'+CUSTOMER.NAME+'&lt;/b&gt;'</code></li>
-  <li>Return a string literal that contains the mustaches:
-    <code>'&lt;b&gt;{{CUSTOMER.NAME}}&lt;/b&gt;'</code></li>
-</ul>
-<p>The result of the expression is HTML, so with the first way a <code>&lt;</code> in
-  the name is read as a tag; with the second one it is printed.</p>
-<p>In both cases Is Html must be True. For expressions, the display format is
+  itself. There are three ways to put a field in it, and they differ in how the
+  value of the field is read:</p>
+<table border="1">
+  <tr><th>Expression</th><th>The value of the field is</th></tr>
+  <tr><td><code>'&lt;b&gt;Note:&lt;/b&gt; {{NOTES.BODY}}'</code></td><td>A text, printed as it is</td></tr>
+  <tr><td><code>'&lt;b&gt;Note:&lt;/b&gt; {{{NOTES.BODY}}}'</code></td><td>HTML: its tags are read</td></tr>
+  <tr><td><code>'&lt;b&gt;Note:&lt;/b&gt; '+NOTES.BODY</code></td><td>HTML: its tags are read</td></tr>
+</table>
+<p>With <code>+</code> the field is a part of the HTML that the expression gives, in
+  every version. Use it, or three braces, for a field that keeps HTML; for any other
+  text use two braces, because a <code>&lt;</code> in the value would be read as the
+  start of a tag.</p>
+<p>In every case Is Html must be True. For expressions, the display format is
   applied to the evaluated value before the HTML and the <code>{{ }}</code>
   interpolation are processed.</p>
 
