@@ -6,6 +6,8 @@ program html_parser_test;
   sizes and fonts of CSS are read as a browser does. The cases are in
   cases.txt, a copy of tests/HtmlTextParserTest/cases.txt of the .NET engine,
   which the JavaScript engine checks too, for the three to print the same.
+  interpolation.txt, a copy too, has the HTML that the expressions of a text
+  give (tests/html_interpolation_test) with its segments.
 
   Delphi and FPC. Exit code 0 when every case passes. }
 
@@ -128,18 +130,47 @@ begin
     end;
 end;
 
-function CasesFile: string;
+function CasesFile(const AName: string): string;
 begin
   // Next to the program, or in the folder of the project
-  Result := ExtractFilePath(ParamStr(0)) + 'cases.txt';
+  Result := ExtractFilePath(ParamStr(0)) + AName;
   if not FileExists(Result) then
-    Result := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'cases.txt';
+    Result := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + AName;
 end;
 
 var
+  Cases, Failures: Integer;
+
+// The cases of a file: the HTML after a mark, and the segments in the next line
+procedure CheckCases(const AFile, AMark: string);
+var
   Lines: TStringList;
-  i, Cases, Failures: Integer;
+  i: Integer;
   Html, Expected, Given: string;
+begin
+  Lines := ReadLines(CasesFile(AFile));
+  try
+    for i := 0 to Lines.Count - 2 do
+    begin
+      if Copy(Lines[i], 1, 2) <> AMark then
+        Continue;
+      Inc(Cases);
+      Html := Copy(Lines[i], 3, Length(Lines[i]));
+      Expected := Copy(Lines[i + 1], 3, Length(Lines[i + 1]));
+      Given := Describe(StringReplace(Html, '\n', #10, [rfReplaceAll]));
+      if Given <> Expected then
+      begin
+        Inc(Failures);
+        Writeln('[FAIL] ', Html);
+        Writeln('  expected ', Expected);
+        Writeln('  given    ', Given);
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
 begin
   // A decimal comma, for the sizes of CSS (12.5pt) not to depend on it
 {$IFDEF FPC}
@@ -150,27 +181,8 @@ begin
   Cases := 0;
   Failures := 0;
   try
-    Lines := ReadLines(CasesFile);
-    try
-      for i := 0 to Lines.Count - 2 do
-      begin
-        if Copy(Lines[i], 1, 2) <> '> ' then
-          Continue;
-        Inc(Cases);
-        Html := Copy(Lines[i], 3, Length(Lines[i]));
-        Expected := Copy(Lines[i + 1], 3, Length(Lines[i + 1]));
-        Given := Describe(StringReplace(Html, '\n', #10, [rfReplaceAll]));
-        if Given <> Expected then
-        begin
-          Inc(Failures);
-          Writeln('[FAIL] ', Html);
-          Writeln('  expected ', Expected);
-          Writeln('  given    ', Given);
-        end;
-      end;
-    finally
-      Lines.Free;
-    end;
+    CheckCases('cases.txt', '> ');
+    CheckCases('interpolation.txt', '= ');
   except
     on E: Exception do
     begin

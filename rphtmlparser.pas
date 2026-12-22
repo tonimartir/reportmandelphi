@@ -68,6 +68,14 @@ function ParseHtml(const AText: string; const DefaultFontFamily: string = ''): T
 { A color of a segment as #RRGGBB }
 function HtmlColorText(AColor: Integer): string;
 
+{ A text as HTML, for it to be printed as it is }
+function EncodeHtmlValue(const AText: WideString): WideString;
+
+{ An expression written in an HTML text without the entities that an HTML editor
+  puts in it (&gt; for >). One written by hand, without them, is left as it is.
+  The strings can be between double quotes too, which the evaluator does not know }
+function DecodeHtmlExpression(const AExpression: WideString): WideString;
+
 { An alignment as text-align writes it }
 function HtmlAlignText(AAlign: TRpTextAlign): string;
 
@@ -231,6 +239,36 @@ const
     (Name: 'violet'; RGB: $EE82EE), (Name: 'wheat'; RGB: $F5DEB3), (Name: 'white'; RGB: $FFFFFF),
     (Name: 'whitesmoke'; RGB: $F5F5F5), (Name: 'yellow'; RGB: $FFFF00), (Name: 'yellowgreen'; RGB: $9ACD32));
 
+  // The named entities of HTML 4, and apos
+  HTML_ENTITIES = ',quot=34,amp=38,apos=39,lt=60,gt=62,nbsp=160,iexcl=161,cent=162,pound=163,curren=164,yen=165,' +
+    'brvbar=166,sect=167,uml=168,copy=169,ordf=170,laquo=171,not=172,shy=173,reg=174,macr=175,' +
+    'deg=176,plusmn=177,sup2=178,sup3=179,acute=180,micro=181,para=182,middot=183,cedil=184,sup1=185,' +
+    'ordm=186,raquo=187,frac14=188,frac12=189,frac34=190,iquest=191,Agrave=192,Aacute=193,Acirc=194,' +
+    'Atilde=195,Auml=196,Aring=197,AElig=198,Ccedil=199,Egrave=200,Eacute=201,Ecirc=202,Euml=203,' +
+    'Igrave=204,Iacute=205,Icirc=206,Iuml=207,ETH=208,Ntilde=209,Ograve=210,Oacute=211,Ocirc=212,' +
+    'Otilde=213,Ouml=214,times=215,Oslash=216,Ugrave=217,Uacute=218,Ucirc=219,Uuml=220,Yacute=221,' +
+    'THORN=222,szlig=223,agrave=224,aacute=225,acirc=226,atilde=227,auml=228,aring=229,aelig=230,' +
+    'ccedil=231,egrave=232,eacute=233,ecirc=234,euml=235,igrave=236,iacute=237,icirc=238,iuml=239,' +
+    'eth=240,ntilde=241,ograve=242,oacute=243,ocirc=244,otilde=245,ouml=246,divide=247,oslash=248,' +
+    'ugrave=249,uacute=250,ucirc=251,uuml=252,yacute=253,thorn=254,yuml=255,OElig=338,oelig=339,' +
+    'Scaron=352,scaron=353,Yuml=376,fnof=402,circ=710,tilde=732,Alpha=913,Beta=914,Gamma=915,' +
+    'Delta=916,Epsilon=917,Zeta=918,Eta=919,Theta=920,Iota=921,Kappa=922,Lambda=923,Mu=924,Nu=925,' +
+    'Xi=926,Omicron=927,Pi=928,Rho=929,Sigma=931,Tau=932,Upsilon=933,Phi=934,Chi=935,Psi=936,' +
+    'Omega=937,alpha=945,beta=946,gamma=947,delta=948,epsilon=949,zeta=950,eta=951,theta=952,' +
+    'iota=953,kappa=954,lambda=955,mu=956,nu=957,xi=958,omicron=959,pi=960,rho=961,sigmaf=962,' +
+    'sigma=963,tau=964,upsilon=965,phi=966,chi=967,psi=968,omega=969,thetasym=977,upsih=978,piv=982,' +
+    'ensp=8194,emsp=8195,thinsp=8201,zwnj=8204,zwj=8205,lrm=8206,rlm=8207,ndash=8211,mdash=8212,' +
+    'lsquo=8216,rsquo=8217,sbquo=8218,ldquo=8220,rdquo=8221,bdquo=8222,dagger=8224,Dagger=8225,' +
+    'bull=8226,hellip=8230,permil=8240,prime=8242,Prime=8243,lsaquo=8249,rsaquo=8250,oline=8254,' +
+    'frasl=8260,euro=8364,image=8465,weierp=8472,real=8476,trade=8482,alefsym=8501,larr=8592,' +
+    'uarr=8593,rarr=8594,darr=8595,harr=8596,crarr=8629,lArr=8656,uArr=8657,rArr=8658,dArr=8659,' +
+    'hArr=8660,forall=8704,part=8706,exist=8707,empty=8709,nabla=8711,isin=8712,notin=8713,ni=8715,' +
+    'prod=8719,sum=8721,minus=8722,lowast=8727,radic=8730,prop=8733,infin=8734,ang=8736,and=8743,' +
+    'or=8744,cap=8745,cup=8746,int=8747,there4=8756,sim=8764,cong=8773,asymp=8776,ne=8800,equiv=8801,' +
+    'le=8804,ge=8805,sub=8834,sup=8835,nsub=8836,sube=8838,supe=8839,oplus=8853,otimes=8855,' +
+    'perp=8869,sdot=8901,lceil=8968,rceil=8969,lfloor=8970,rfloor=8971,lang=9001,rang=9002,loz=9674,' +
+    'spades=9824,clubs=9827,hearts=9829,diams=9830,';
+
 function InTags(const Name, Tags: string): Boolean;
 begin
   Result := Pos(',' + Name + ',', Tags) > 0;
@@ -250,9 +288,122 @@ begin
   Result := StringReplace(Result, '&nbsp;', HTML_NBSP, [rfReplaceAll]);
   Result := StringReplace(Result, '&lt;', '<', [rfReplaceAll]);
   Result := StringReplace(Result, '&gt;', '>', [rfReplaceAll]);
-  Result := StringReplace(Result, '&amp;', '&', [rfReplaceAll]);
   Result := StringReplace(Result, '&quot;', '"', [rfReplaceAll]);
   Result := StringReplace(Result, '&#39;', '''', [rfReplaceAll]);
+  // The last one: the text of "&amp;quot;" is "&quot;", not a quote
+  Result := StringReplace(Result, '&amp;', '&', [rfReplaceAll]);
+end;
+
+function EncodeHtmlValue(const AText: WideString): WideString;
+var
+  i: Integer;
+begin
+  // The same characters in every engine, and no others
+  Result := '';
+  for i := 1 to Length(AText) do
+    case AText[i] of
+      '&': Result := Result + '&amp;';
+      '<': Result := Result + '&lt;';
+      '>': Result := Result + '&gt;';
+      '"': Result := Result + '&quot;';
+      '''': Result := Result + '&#39;';
+    else
+      Result := Result + AText[i];
+    end;
+end;
+
+{ The character of an entity, 0 when it is not known. A non breaking space is the
+  blank that the editor does not want to lose }
+function EntityCode(const AName: string): Integer;
+var
+  p: Integer;
+begin
+  if Copy(AName, 1, 1) = '#' then
+  begin
+    if LowerCase(Copy(AName, 2, 1)) = 'x' then
+      Result := StrToIntDef('$' + Copy(AName, 3, 8), 0)
+    else
+      Result := StrToIntDef(Copy(AName, 2, 8), 0);
+  end
+  else
+  begin
+    Result := 0;
+    p := Pos(',' + AName + '=', HTML_ENTITIES);
+    if (AName <> '') and (p > 0) then
+    begin
+      p := p + Length(AName) + 2;
+      while HTML_ENTITIES[p] <> ',' do
+      begin
+        Result := Result * 10 + Ord(HTML_ENTITIES[p]) - Ord('0');
+        Inc(p);
+      end;
+    end;
+  end;
+  if (Result < 0) or (Result > $10FFFF) or ((Result >= $D800) and (Result <= $DFFF)) then
+    Result := 0;
+  if Result = $A0 then
+    Result := 32;
+end;
+
+function DecodeHtmlExpression(const AExpression: WideString): WideString;
+var
+  i, p, Code: Integer;
+  S: WideString;
+  Quote: WideChar;
+  IsQuote: Boolean;
+begin
+  S := '';
+  i := 1;
+  while i <= Length(AExpression) do
+  begin
+    Code := 0;
+    p := i + 1;
+    if AExpression[i] = '&' then
+    begin
+      while (p <= Length(AExpression)) and (p < i + 12) and (AExpression[p] <> ';') do
+        Inc(p);
+      if (p <= Length(AExpression)) and (AExpression[p] = ';') then
+        Code := EntityCode(string(Copy(AExpression, i + 1, p - i - 1)));
+    end;
+    if Code = 0 then
+    begin
+      S := S + AExpression[i];
+      Inc(i);
+    end
+    else
+    begin
+      if Code > $FFFF then
+        S := S + WideChar($D7C0 + (Code shr 10)) + WideChar($DC00 + (Code and $3FF))
+      else
+        S := S + WideChar(Code);
+      i := p + 1;
+    end;
+  end;
+
+  Result := '';
+  Quote := #0;
+  for i := 1 to Length(S) do
+  begin
+    if Quote = #0 then
+      IsQuote := (S[i] = '''') or (S[i] = '"')
+    else
+      IsQuote := S[i] = Quote;
+    if IsQuote then
+    begin
+      if Quote = #0 then
+        Quote := S[i]
+      else
+        Quote := #0;
+      Result := Result + '''';
+    end
+    else
+    begin
+      // An apostrophe inside double quotes
+      if S[i] = '''' then
+        Result := Result + '''';
+      Result := Result + S[i];
+    end;
+  end;
 end;
 
 { The part of S from Index to the next Delimiter, and Index after it }

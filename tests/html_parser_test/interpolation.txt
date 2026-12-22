@@ -1,0 +1,145 @@
+# The expressions of an HTML text, the same file in the three engines: C# (tests/HtmlTextParserTest),
+# TypeScript (typescript/packages/reportman-engine/test) and Delphi / Lazarus (tests/html_interpolation_test
+# in its repository). "> " is the template of a label and "| " the value of M.A, with \n for a line feed;
+# M.B is "other", M.C "#0000ff", M.N 10 and M.D null. "= " is the HTML that is printed and "  " its runs, as in
+# cases.txt. The C# test writes the results again with --write: review them before keeping them.
+
+> {{M.A}}
+| FRUIT MIX <200G>
+= FRUIT MIX &lt;200G&gt;
+  [FRUIT MIX <200G>]
+
+> <b>{{M.A}} x</b>
+| a</b>b
+= <b>a&lt;/b&gt;b x</b>
+  [a</b>b x{B}]
+
+> {{M.A}}
+| R&amp;D
+= R&amp;amp;D
+  [R&amp;D]
+
+> {{M.A}}
+| R&D "quoted" 'single' &quot; &#39; &lt;b&gt; &nbsp; &copy;
+= R&amp;D &quot;quoted&quot; &#39;single&#39; &amp;quot; &amp;#39; &amp;lt;b&amp;gt; &amp;nbsp; &amp;copy;
+  [R&D "quoted" 'single' &quot; &#39; &lt;b&gt; &nbsp; &copy;]
+
+> <i>{{M.A}}</i>
+| R&D "quoted" 'single' &quot; &#39; &lt;b&gt; &nbsp; &copy;
+= <i>R&amp;D &quot;quoted&quot; &#39;single&#39; &amp;quot; &amp;#39; &amp;lt;b&amp;gt; &amp;nbsp; &amp;copy;</i>
+  [R&D "quoted" 'single' &quot; &#39; &lt;b&gt; &nbsp; &copy;{I}]
+
+> {{IIF(M.N&gt;5,'hi','lo')}}
+| -
+= hi
+  [hi]
+
+> {{IIF(M.A=&quot;x&quot;,'y','n')}}
+| x
+= y
+  [y]
+
+> {{IIF(M.A="it's",'say "yes"',"no")}} {{&quot;a&quot;+&#39;b&#39;+'c"d'+"e''f"}}
+| it's
+= say &quot;yes&quot; abc&quot;de&#39;&#39;f
+  [say "yes" abc"de''f]
+
+> {{IIF(M.N>5,'a','b')}} {{IIF(M.N<5,'a','b')}}
+| -
+= a b
+  [a b]
+
+> {{IIF(M.N&nbsp;&gt;&#160;5 AND&nbsp;M.A=&#39;&ntilde;&#39;,&apos;yes&apos;,'no')}}
+| ñ
+= yes
+  [yes]
+
+> {{{M.A}}}
+| <b>bold</b> text
+= <b>bold</b> text
+  [bold{B}][ text]
+
+> {{M.A}}
+| <b>bold</b> text
+= &lt;b&gt;bold&lt;/b&gt; text
+  [<b>bold</b> text]
+
+> {{M.A}}
+| one\ntwo
+= one\ntwo
+  [one\ntwo]
+
+> <p>{{M.A}}</p>
+| one\n\nthree
+= <p>one\n\nthree</p>
+  [one\n\nthree\n]
+
+> <span style="color:{{M.C}}">x</span>
+| -
+= <span style="color:#0000ff">x</span>
+  [x{c=FF0000}]
+
+> <span style="font-family:{{M.A}}">x</span>
+| 'Courier New', "Arial"
+= <span style="font-family:&#39;Courier New&#39;, &quot;Arial&quot;">x</span>
+  [x{f=Courier New}]
+
+> {{M.A}}
+| x {{M.B}} y {{{M.B}}}
+= x {{M.B}} y {{{M.B}}}
+  [x {{M.B}} y {{{M.B}}}]
+
+> {{{M.A}}}
+| x {{M.B}} y
+= x {{M.B}} y
+  [x {{M.B}} y]
+
+> {{M.A}} {{M.B}}
+| {{
+= {{ other
+  [{{ other]
+
+> {{M.A + ' ' + M.B}}, {{  M.B  }}
+| España à € 日本
+= España à € 日本 other, other
+  [España à € 日本 other, other]
+
+> {{NOTHERE.A}} {{{NOTHERE.A}}} {{IIF(M.N&gt;5}} {{M.B}}
+| -
+= {{NOTHERE.A}} {{{NOTHERE.A}}} {{IIF(M.N&gt;5}} other
+  [{{NOTHERE.A}} {{{NOTHERE.A}}} {{IIF(M.N>5}} other]
+
+> {{{M.A}} {{M.B}}
+| -
+= {{{M.A}} other
+  [{{{M.A}} other]
+
+> {{{M.A}} {{{M.B}}} {{{M.A}} {{M.B}}}
+| -
+= {{{M.A}} other {{{M.A}} other}
+  [{{{M.A}} other {{{M.A}} other}]
+
+> {{M.A}}}
+| a
+= a}
+  [a}]
+
+> {{M.A {{{ {{
+| -
+= {{M.A {{{ {{
+  [{{M.A {{{ {{]
+
+> {{M.A}}{{{M.A}}}{{M.N}}
+| <i>i</i>
+= &lt;i&gt;i&lt;/i&gt;<i>i</i>10
+  [<i>i</i>][i{I}][10]
+
+> <table><tr><td>{{M.A}}</td><td>{{M.B}}</td></tr></table>
+| <td>x</td>
+= <table><tr><td>&lt;td&gt;x&lt;/td&gt;</td><td>other</td></tr></table>
+  [<td>x</td> | other\n]
+
+> [{{M.D}}] [{{{M.D}}}]
+| -
+= [] []
+  [[] []]

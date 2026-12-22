@@ -624,3 +624,12 @@
 
 > <div style="text-align:start">start<br>two</div><div style="text-align: end ;">end</div>
 = [start\ntwo{a=start}][\n][end{a=end}][\n]
+
+> &amp;quot;a&amp;#39; &amp;lt;b&amp;gt; &amp;nbsp; &amp;amp;
+= [&quot;a&#39; &lt;b&gt; &nbsp; &amp;]
+
+> <b>&amp;quot;a&amp;#39; &amp;lt;b&amp;gt; &amp;nbsp; &amp;amp;</b>
+= [&quot;a&#39; &lt;b&gt; &nbsp; &amp;{B}]
+
+> <p>&quot;a&quot; &#39;b&#39; R&amp;D</p>
+= ["a" 'b' R&D\n]
