@@ -143,6 +143,13 @@ type
    // The color behind the glyph (HTML text)
    BackColor: Integer;
    HasBackColor: Boolean;
+   // The bold (1) and the italic (2) to ask FontFamily with to get the face of the
+   // glyph, when they are not the ones of the text: the font that has the letters
+   // can be another face of its family (Arial has Arabic, Arial Italic does not)
+   FaceStyle: Integer;
+   HasFaceStyle: Boolean;
+   // The face DirectWrite took for the glyph (FontFaceKey), 0 when it is not known
+   FaceKey: Cardinal;
  end;
  TGlyphPosArray = array of TGlyphPos;
  // The horizontal alignment that a paragraph of an HTML text says it has: none is
@@ -520,7 +527,24 @@ function EscapeXML(const Value: string): string;
 function IntToHex4(nvalue:integer):string;
 
 
+const
+ // The styles to try to find a face by its family, for each style, bold (1) and
+ // italic (2): first its own, then without the italic, the bold
+ RP_FACE_STYLES:array[0..3,0..3] of Integer=((0,1,2,3),(1,0,3,2),(2,0,3,1),(3,1,2,0));
+
+// The bold (1) and the italic (2) to select the font of a glyph with, in a text with
+// the style given
+function GlyphFontStyle(const Glyph: TGlyphPos; BaseStyle: Integer): Integer;
+
 implementation
+
+function GlyphFontStyle(const Glyph: TGlyphPos; BaseStyle: Integer): Integer;
+begin
+ if Glyph.HasFaceStyle then
+  Result:=Glyph.FaceStyle and 3
+ else
+  Result:=(BaseStyle or Glyph.Style) and 3;
+end;
 
 function IntToHex4(nvalue:integer):string;
 begin

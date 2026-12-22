@@ -2513,14 +2513,17 @@ end;
 // data and its size in twips. The caller puts back the font of the item
 function TRpPDFCanvas.GlyphFontData(const Glyph:TGlyphPos;const family:WideString;
  bold,italic:boolean;out size:double):TRpTTFontData;
+var
+ style:integer;
 begin
  if Glyph.FontFamily<>'' then
   Font.WFontName:=Glyph.FontFamily
  else
   Font.WFontName:=family;
  Font.LFontName:=Font.WFontName;
- Font.Bold:=bold or ((Glyph.Style and 1)>0);
- Font.Italic:=italic or ((Glyph.Style and 2)>0);
+ style:=GlyphFontStyle(Glyph,Ord(bold)+Ord(italic)*2);
+ Font.Bold:=(style and 1)>0;
+ Font.Italic:=(style and 2)>0;
  Result:=GetTTFontData;
  size:=Font.Size;
  if Glyph.HasFontSize then
@@ -6124,6 +6127,7 @@ var
   originalItalic: Boolean;
   actualFontSize: Single;
   originalFontSize: Single;
+  newStyle: Integer;
   newBold: Boolean;
   newItalic: Boolean;
   newFontSize: Single;
@@ -6172,8 +6176,9 @@ begin
 
     // g.Style solo trae el estilo del segmento HTML; los glifos se conformaron
     // con el de la fuente base sumado (rpinfoprovft), igual que dibujan GDI y LCL
-    newBold := originalBold or ((g.Style and 1) > 0);
-    newItalic := originalItalic or ((g.Style and 2) > 0);
+    newStyle := GlyphFontStyle(g, Ord(originalBold) + Ord(originalItalic) * 2);
+    newBold := (newStyle and 1) > 0;
+    newItalic := (newStyle and 2) > 0;
     if g.HasFontSize then
       newFontSize := g.FontSize
     else

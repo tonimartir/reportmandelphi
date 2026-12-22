@@ -1603,7 +1603,7 @@ var
   k: integer;
   glyphCount: integer;
   runStyle, glyphStyle: Integer;
-  baseBold, baseItalic, baseUnderline, baseStrikeOut: Boolean;
+  baseUnderline, baseStrikeOut: Boolean;
   runGlyphs: array of Word;
   runDx: array of Integer;
   runFontFamily: string;
@@ -1624,16 +1624,21 @@ var
   gFontSize: Single;
   gColor: Integer;
   gHasColor: Boolean;
+
+  // The style of a glyph: the bold and italic of its face, the lines of its text
+  function RunStyleOf(index: integer): Integer;
+  begin
+    Result := GlyphFontStyle(linfo.Glyphs[index], BaseFontStyle) or (linfo.Glyphs[index].Style and 12);
+  end;
+
 begin
   glyphCount := Length(linfo.Glyphs);
   if glyphCount = 0 then
     exit;
-  baseBold := (BaseFontStyle and 1) > 0;
-  baseItalic := (BaseFontStyle and 2) > 0;
   baseUnderline := (BaseFontStyle and 4) > 0;
   baseStrikeOut := (BaseFontStyle and 8) > 0;
 
-  runStyle := linfo.Glyphs[0].Style;
+  runStyle := RunStyleOf(0);
   runFontFamily := linfo.Glyphs[0].FontFamily;
   runFontSize := linfo.Glyphs[0].FontSize;
   runColor := linfo.Glyphs[0].Color;
@@ -1664,7 +1669,7 @@ begin
 
   for k := 0 to glyphCount - 1 do
   begin
-    glyphStyle := linfo.Glyphs[k].Style;
+    glyphStyle := RunStyleOf(k);
     gFontFamily := linfo.Glyphs[k].FontFamily;
     gFontSize := linfo.Glyphs[k].FontSize;
     if not linfo.Glyphs[k].HasFontSize then
@@ -1678,9 +1683,9 @@ begin
         (gHasColor <> runHasColor)) and (Length(runGlyphs) > 0) then
     begin
       Canvas.Font.Style := [];
-      if baseBold or ((runStyle and 1) > 0) then
+      if (runStyle and 1) > 0 then
         Canvas.Font.Style := Canvas.Font.Style + [fsBold];
-      if baseItalic or ((runStyle and 2) > 0) then
+      if (runStyle and 2) > 0 then
         Canvas.Font.Style := Canvas.Font.Style + [fsItalic];
       if baseUnderline or ((runStyle and 4) > 0) then
         Canvas.Font.Style := Canvas.Font.Style + [fsUnderline];
@@ -1726,9 +1731,9 @@ begin
   if Length(runGlyphs) > 0 then
   begin
     Canvas.Font.Style := [];
-    if baseBold or ((runStyle and 1) > 0) then
+    if (runStyle and 1) > 0 then
       Canvas.Font.Style := Canvas.Font.Style + [fsBold];
-    if baseItalic or ((runStyle and 2) > 0) then
+    if (runStyle and 2) > 0 then
       Canvas.Font.Style := Canvas.Font.Style + [fsItalic];
     if baseUnderline or ((runStyle and 4) > 0) then
       Canvas.Font.Style := Canvas.Font.Style + [fsUnderline];
@@ -1779,6 +1784,7 @@ var
   tm: TTextMetric;
   rect: TRect;
   fontStyle: TFontStyles;
+  glyphStyle: integer;
   fontSize: Double;
 
   procedure SelectFont;
@@ -1815,9 +1821,10 @@ begin
         if linfo.Glyphs[i].HasBackColor then
         begin
           fontStyle := [];
-          if ((BaseFontStyle or linfo.Glyphs[i].Style) and 1) > 0 then
+          glyphStyle := GlyphFontStyle(linfo.Glyphs[i], BaseFontStyle);
+          if (glyphStyle and 1) > 0 then
             Include(fontStyle, fsBold);
-          if ((BaseFontStyle or linfo.Glyphs[i].Style) and 2) > 0 then
+          if (glyphStyle and 2) > 0 then
             Include(fontStyle, fsItalic);
           Canvas.Font.Style := fontStyle;
           if linfo.Glyphs[i].FontFamily <> '' then
@@ -3134,6 +3141,7 @@ var
   ox, baseline, cursor, w: Double;
   i, n: integer;
   g: TGlyphPos;
+  gStyle: Integer;
   runFont, gFont: TRpPaintFont;
   runColor, gColor: TColor;
   run: TRpPaintGlyphArray;
@@ -3235,8 +3243,9 @@ begin
         gFont.Family := g.FontFamily;
         if gFont.Family = '' then
           gFont.Family := baseFamily;
-        gFont.Bold := baseBold or ((g.Style and 1) > 0);
-        gFont.Italic := baseItalic or ((g.Style and 2) > 0);
+        gStyle := GlyphFontStyle(g, Ord(baseBold) + Ord(baseItalic) * 2);
+        gFont.Bold := (gStyle and 1) > 0;
+        gFont.Italic := (gStyle and 2) > 0;
         if g.HasFontSize then
           gFont.SizePt := Round(g.FontSize)
         else

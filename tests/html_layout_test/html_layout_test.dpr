@@ -18,6 +18,12 @@ program html_layout_test;
   3. Measuring an HTML text does not leak: the FreeType layout lost its line
      objects, their lists, the bidi runs and the dictionaries of a font data
      on every measure (fixed the same night).
+  4. The letters a font does not have (22-12-2026) are drawn with the font that has
+     them: in an HTML text DirectWrite's fallback was lost and its glyphs were
+     drawn with the font of the text, or did not exist in it and there was no
+     PDF; in italics they were asked for in Arial Italic when they were Arial's,
+     and FreeType left them blank. The words of an Arabic phrase with a part in
+     another style came out in the opposite order.
 
   Delphi (Windows: DirectWrite) and FPC (Linux: FreeType; macOS: Core Text).
   Exit code 0 when every check passes. }
@@ -343,11 +349,109 @@ begin
     Format('AFTER on page %d of %d', [LPage + 1, LPages]));
 end;
 
+const
+  // "Marhaba" and "bialealam", hello world
+  ArabicHello: WideString = #$0645#$0631#$062D#$0628#$0627;
+  ArabicWorld: WideString = #$0628#$0627#$0644#$0639#$0627#$0644#$0645;
+  Japanese: WideString = #$65E5#$672C#$8A9E#$30C6#$30AD#$30B9#$30C8;
+  Hindi: WideString = #$0928#$092E#$0938#$094D#$0924#$0947;
+
+// The first line of an HTML text
+function FirstLine(const AHtml: WideString): TRpLineInfo;
+var
+  LDriver: TRpPDFDriver;
+  LExtent: TPoint;
+  LLines: TRpLineInfoArray;
+begin
+  LDriver := TRpPDFDriver.Create;
+  try
+    LExtent := Point(BoxWidth, 100000);
+    LLines := LDriver.TextExtentLineInfo(TextObject(AHtml), LExtent);
+    if Length(LLines) > 0 then
+      Result := LLines[0]
+    else
+      Result := Default(TRpLineInfo);
+  finally
+    LDriver.Free;
+  end;
+end;
+
+// The glyphs of a text that no font has
+function MissingGlyphs(const AHtml: WideString): Integer;
+var
+  LLine: TRpLineInfo;
+  I: Integer;
+begin
+  LLine := FirstLine(AHtml);
+  Result := 0;
+  for I := 0 to High(LLine.Glyphs) do
+    if LLine.Glyphs[I].GlyphIndex = 0 then
+      Inc(Result);
+end;
+
+procedure CheckArabicOrder(const AHtml: WideString; const AName: string);
+var
+  LLine: TRpLineInfo;
+  LText: WideString;
+  I, LLast, LCount: Integer;
+  LOk: Boolean;
+begin
+  LLine := FirstLine(AHtml);
+  LText := WideString(LLine.Text);
+  LOk := True;
+  LLast := MaxInt;
+  LCount := 0;
+  // From left to right, each letter is before the previous one in the text
+  for I := 0 to High(LLine.Glyphs) do
+    if (Ord(LLine.Glyphs[I].CharCode) >= $600) and (Ord(LLine.Glyphs[I].CharCode) <= $6FF) then
+    begin
+      LOk := LOk and (Integer(LLine.Glyphs[I].LineCluster) <= LLast);
+      LLast := Integer(LLine.Glyphs[I].LineCluster);
+      Inc(LCount);
+    end;
+  Check(LOk and (LCount > 0), AName, Format('%d Arabic glyphs of %d', [LCount, Length(LLine.Glyphs)]));
+end;
+
+procedure TestFallbackFonts;
+var
+  LPages, LPage, LTop: Integer;
+  LAll: string;
+{$IFDEF MSWINDOWS}
+  LLine: TRpLineInfo;
+  I, LWrong: Integer;
+{$ENDIF}
+begin
+  WriteLn('-- The letters that the font of an HTML text does not have');
+  CheckArabicOrder('One ' + ArabicHello + ' ' + ArabicWorld + ' two', 'the words of an Arabic phrase, from right to left');
+  CheckArabicOrder('One ' + ArabicHello + ' <b>' + ArabicWorld + '</b> two', 'also with one of them in bold');
+  CheckArabicOrder('One <i>' + ArabicHello + ' ' + ArabicWorld + '</i> two', 'also in italics');
+  Check(MissingGlyphs('<i>' + ArabicHello + '</i>') <= MissingGlyphs(ArabicHello), 'Arabic in italics has the letters it has in regular');
+  Check(MissingGlyphs('<b><i>' + ArabicHello + '</i></b>') <= MissingGlyphs(ArabicHello), 'and in bold italics');
+  Check(MissingGlyphs('<i>' + Japanese + '</i>') <= MissingGlyphs(Japanese), 'Japanese in italics has the letters it has in regular');
+{$IFDEF MSWINDOWS}
+  LLine := FirstLine(Japanese);
+  LWrong := 0;
+  for I := 0 to High(LLine.Glyphs) do
+    if (LLine.Glyphs[I].FontFamily = '') or (LLine.Glyphs[I].FontFamily = 'Arial') then
+      Inc(LWrong);
+  Check((LWrong = 0) and (Length(LLine.Glyphs) > 0), 'Japanese in an HTML text is not drawn with Arial', Format('%d glyphs', [LWrong]));
+  LLine := FirstLine('<i>' + ArabicHello + '</i>');
+  LWrong := 0;
+  for I := 0 to High(LLine.Glyphs) do
+    if (LLine.Glyphs[I].FontFamily = 'Arial') and ((GlyphFontStyle(LLine.Glyphs[I], 0) and 2) > 0) then
+      Inc(LWrong);
+  Check((LWrong = 0) and (Length(LLine.Glyphs) > 0), 'Arabic in italics is not drawn with Arial Italic', Format('%d glyphs', [LWrong]));
+{$ENDIF}
+  PrintContract('<b>' + Hindi + '</b> <i>' + Japanese + ' ' + ArabicHello + '</i> ' + Hindi, False, LPages, LPage, LTop, LAll);
+  Check(LPages = 1, 'a text with them is printed to PDF', Format('pages=%d', [LPages]));
+end;
+
 begin
   Randomize;
   Failures := 0;
   try
     TestBlankLines;
+    TestFallbackFonts;
     TestMultiPageExtent;
     TestNoLeak;
   except

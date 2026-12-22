@@ -62,6 +62,10 @@ type
   currentstyle:integer;
   //GetCharPlac:TGetCharPlac;
   //gdilib:THandle;
+{$IFNDEF WINDOWS_USEHARFBUZZ}
+  // The face GDI gives for each family, by style: bold (1) and italic (2)
+  FFaceKeys:array[0..3] of TDictionary<string,Cardinal>;
+{$ENDIF}
   procedure SelectFont(pdffont:TRpPDFFOnt);
   procedure FillFontData(pdffont:TRpPDFFont;data:TRpTTFontData;content:string);override;
   function NFCNormalize(astring:WideString):WideString;override;
@@ -86,6 +90,9 @@ type
      var Rect:TRect;adata: TRpTTFontData;pdfFOnt:TRpPDFFont;
      wordwrap:boolean;singleline:boolean;FontSize:double;IsHtml:boolean): TRpLineInfoArray;
 {$ENDIF}
+  function GdiFaceKey(const AFactory:IDWriteFactory;const AFamily:string;AStyle:integer):Cardinal;
+  procedure SetGlyphFace(const AFactory:IDWriteFactory;var Glyph:TGlyphPos;
+    const ARequested:string;AStyle:integer;IsHtml:boolean);
 {$ENDIF}
   function  GetFontStreamNative(data: TRpTTFontData): TMemoryStream;
 {$IFDEF WINDOWS_USEHARFBUZZ}
@@ -415,6 +422,64 @@ begin
   Result := True;
 end;
 
+// The key of the face (FontFaceKey) that GDI selects for a family and a style, bold (1)
+// and italic (2), and 0 when DirectWrite has no font for them
+function TRpGDIInfoProvider.GdiFaceKey(const AFactory: IDWriteFactory; const AFamily: string;
+  AStyle: integer): Cardinal;
+var
+  family: WideString;
+  weight: DWRITE_FONT_WEIGHT;
+  style: DWRITE_FONT_STYLE;
+  stretch: DWRITE_FONT_STRETCH;
+  face: IDWriteFontFace;
+begin
+  AStyle := AStyle and 3;
+  if not Assigned(FFaceKeys[AStyle]) then
+    FFaceKeys[AStyle] := TDictionary<string,Cardinal>.Create;
+  if FFaceKeys[AStyle].TryGetValue(AFamily, Result) then
+    Exit;
+  Result := 0;
+  family := WideString(AFamily);
+  if DWriteFontForGdiName(AFactory, family, (AStyle and 1) > 0, (AStyle and 2) > 0,
+    weight, style, stretch, face) then
+    Result := FontFaceKey(face);
+  FFaceKeys[AStyle].Add(AFamily, Result);
+end;
+
+// THE FAMILY AND THE STYLE THAT GIVE THE FACE OF A GLYPH. DirectWrite takes the letters
+// a font does not have from another one, and the PDF and GDI ask for it again by its
+// name with the style of the text, which can be another font: Arial Italic has no Arabic,
+// Arial does, and its glyphs were drawn with Arial Italic, as other letters. An HTML text
+// asked for the font of the text itself, whatever the fallback was
+procedure TRpGDIInfoProvider.SetGlyphFace(const AFactory: IDWriteFactory; var Glyph: TGlyphPos;
+  const ARequested: string; AStyle: integer; IsHtml: boolean);
+var
+  i: integer;
+begin
+  AStyle := AStyle and 3;
+  // The font of the text, as it was asked for
+  if (not IsHtml) and (Glyph.FontFamily = '') then
+    Exit;
+  if (Glyph.FaceKey = 0) or (GdiFaceKey(AFactory, ARequested, AStyle) = Glyph.FaceKey) then
+  begin
+    if IsHtml then
+      Glyph.FontFamily := ARequested;
+    Exit;
+  end;
+  if Glyph.FontFamily = '' then
+    Glyph.FontFamily := ARequested;
+  for i := 0 to 3 do
+    if GdiFaceKey(AFactory, Glyph.FontFamily, RP_FACE_STYLES[AStyle, i]) = Glyph.FaceKey then
+    begin
+      if i > 0 then
+      begin
+        Glyph.FaceStyle := RP_FACE_STYLES[AStyle, i];
+        Glyph.HasFaceStyle := True;
+      end;
+      Exit;
+    end;
+end;
+
 function TRpGDIInfoProvider.TextExtent(
   const Text: WideString;
   var Rect: TRect;
@@ -465,6 +530,7 @@ var
   lineCluster:integer;
   rectHeight:integer;
   lastTopPos:Integer;
+  baseStyle:Integer;
   // Per-character font info map for HTML
   charFontFamilies: array of string;
   charFontSizes: array of Single;
@@ -513,6 +579,12 @@ begin
     FontStyle := DWRITE_FONT_STYLE_ITALIC
   else
     FontStyle := DWRITE_FONT_STYLE_NORMAL;
+
+  baseStyle := 0;
+  if pdfFont.Bold then
+    baseStyle := baseStyle or 1;
+  if pdfFont.Italic then
+    baseStyle := baseStyle or 2;
 
   MaxLineWidth := Rect.Right - Rect.Left;
   FontSizeInDips := FontSize * POINTS_TO_DIPS_FACTOR;
@@ -805,13 +877,16 @@ begin
         // Propagate per-character font info to glyphs (HTML mode)
         if (Length(charFontFamilies) > 0) and (LineCluster >= 0) and (LineCluster < Length(charFontFamilies)) then
         begin
-          LineInfo.Glyphs[j].FontFamily := charFontFamilies[LineCluster];
+          SetGlyphFace(Factory, LineInfo.Glyphs[j], charFontFamilies[LineCluster],
+            baseStyle or charStyles[LineCluster], True);
           LineInfo.Glyphs[j].FontSize := charFontSizes[LineCluster];
           LineInfo.Glyphs[j].HasFontSize := charHasFontSize[LineCluster];
           LineInfo.Glyphs[j].Style := charStyles[LineCluster];
           LineInfo.Glyphs[j].BackColor := charBackColors[LineCluster];
           LineInfo.Glyphs[j].HasBackColor := charHasBackColor[LineCluster];
-        end;
+        end
+        else
+          SetGlyphFace(Factory, LineInfo.Glyphs[j], string(adata.FamilyName), baseStyle, False);
         if (maxLineCluster<LineCluster) then
           maxLineCluster:=LineCluster;
         if (minLineCluster>LineCluster) then
@@ -1531,7 +1606,15 @@ begin
 end;
 
 destructor TRpGDIInfoProvider.destroy;
+{$IFNDEF WINDOWS_USEHARFBUZZ}
+var
+ i:integer;
+{$ENDIF}
 begin
+{$IFNDEF WINDOWS_USEHARFBUZZ}
+ for i:=0 to 3 do
+  FFaceKeys[i].Free;
+{$ENDIF}
  if fonthandle<>0 then
   DeleteObject(fonthandle);
 // if gdilib<>0 then
