@@ -974,7 +974,8 @@ begin
         Canvas.Font.Style := CLXIntegerToFontStyle(obj.FontStyle);
         Canvas.Font.Size := obj.FontSize;
         try
-          if obj.FontRotation <> 0 then
+          // An HTML text turns as a whole (TextRectHtml), not with its font
+          if (obj.FontRotation <> 0) and (not obj.IsHtml) then
           begin
             oldhandle := Canvas.Font.handle;
             // Find rotated font
@@ -2114,7 +2115,11 @@ var
   origFontStyle: TFontStyles;
   allPixPos: TArray<Integer>;
   allDx: TArray<Integer>;
+  oldGraphicsMode: integer;
+  rotation_rad: double;
+  xform: TXForm;
 begin
+  oldGraphicsMode := 0;
   savedDC := 0;
   clipRgn := 0;
   try
@@ -2150,6 +2155,20 @@ begin
       savedDC := SaveDC(Canvas.Handle);
       clipRgn := CreateRectRgn(clipRect.Left, clipRect.Top, clipRect.Right, clipRect.Bottom);
       SelectClipRgn(Canvas.Handle, clipRgn);
+    end;
+    if Rotation <> 0 then
+    begin
+      // The whole text turns around its corner, as in the PDF
+      rotation_rad := Rotation / 10 * (2 * PI / 360);
+      xform.eM11 := cos(rotation_rad);
+      xform.eM12 := -sin(rotation_rad) * aintdpiy / aintdpix;
+      xform.eM21 := sin(rotation_rad) * aintdpix / aintdpiy;
+      xform.eM22 := cos(rotation_rad);
+      xform.eDx := Round(ARect.Left * aintdpix / 1440);
+      xform.eDy := Round(ARect.Top * aintdpiy / 1440);
+      oldGraphicsMode := SetGraphicsMode(Canvas.Handle, GM_ADVANCED);
+      SetWorldTransform(Canvas.Handle, xform);
+      ARect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     end;
 
     // Use PDF driver to calculate text extent with IsHtml=true
@@ -2232,6 +2251,11 @@ begin
     // Restore original font style
     Canvas.Font.Style := origFontStyle;
   finally
+    if oldGraphicsMode <> 0 then
+    begin
+      ModifyWorldTransform(Canvas.Handle, xform, MWT_IDENTITY);
+      SetGraphicsMode(Canvas.Handle, oldGraphicsMode);
+    end;
     if Clipping then
     begin
       RestoreDC(Canvas.Handle, savedDC);

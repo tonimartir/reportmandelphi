@@ -2250,6 +2250,8 @@ var
  dojustifyline: Boolean;
 {$ENDIF}
  forceSuspended:boolean;
+ graphSaved:boolean;
+ rotrad:double;
 begin
  FFile.CheckPrinting;
 
@@ -2274,10 +2276,9 @@ begin
   forceSuspended:=true;
  end;
 
- if (Clipping or (Rotation<>0)) then
- begin
+ graphSaved:=Clipping or (Rotation<>0);
+ if graphSaved then
   SaveGraph;
- end;
  try
   if Clipping then
   begin
@@ -2287,6 +2288,18 @@ begin
    SWriteLine(FFile.FsTempStream,'h'); // ClosePath
    SWriteLine(FFile.FsTempStream,'W'); // Clip
    SWriteLine(FFile.FsTempStream,'n'); // NewPath
+  end;
+  if (Rotation<>0) and IsHtml then
+  begin
+   // The whole text turns around its corner, as in the .NET engine: its glyphs are
+   // placed in the page, and turned line by line they were drawn out of it. The
+   // height of the page is the top of the turned one
+   SWriteLine(FFile.FsTempStream,'1 0 0 1 '+UnitsToTextX(ARect.Left)+' '+UnitsToTextY(ARect.Top)+' cm');
+   rotrad:=Rotation/10*(2*PI/360);
+   SWriteLine(FFile.FsTempStream,NumberToText(cos(rotrad))+' '+NumberToText(sin(rotrad))+' '+
+    NumberToText(-sin(rotrad))+' '+NumberToText(cos(rotrad))+' 0 0 cm');
+   ARect:=Rect(0,FFile.FPageHeight,ARect.Right-ARect.Left,FFile.FPageHeight+ARect.Bottom-ARect.Top);
+   Rotation:=0;
   end;
   singleline:=(Alignment AND AlignmentFlags_SingleLine)>0;
   if singleline then
@@ -2432,10 +2445,8 @@ begin
    end
   end;
  finally
-  if (Clipping or (Rotation<>0)) then
-  begin
+  if graphSaved then
    RestoreGraph;
-  end;
   if forceSuspended then
    ForceComplexShaping:=true;
  end;
