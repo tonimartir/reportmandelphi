@@ -1249,7 +1249,12 @@ begin
     Canvas.Font.Size:=Obj.FontSize;
     Canvas.Font.Height:=-Round(Obj.FontSize * dpiy / 72);
     try
-    if obj.FontRotation<>0 then
+    if (obj.FontRotation<>0)
+{$IFDEF MSWINDOWS}
+     // An HTML text turns as a whole (TextRectHtml), not with its font
+     and (not obj.IsHtml)
+{$ENDIF}
+     then
     begin
      // The rotated font: the LCL font recreates its handle (the VCL driver
      // creates one apart and restores the previous handle)
@@ -1997,6 +2002,9 @@ var
   clipRgn: HRGN;
   clipRect: TRect;
   savedDC: Integer;
+  oldGraphicsMode: Integer;
+  rotrad: Double;
+  xform: TXForm;
 {$ENDIF}
   aintdpix, aintdpiy: integer;
   nposx, nposy: integer;
@@ -2016,6 +2024,7 @@ begin
 {$IFDEF MSWINDOWS}
   savedDC := 0;
   clipRgn := 0;
+  oldGraphicsMode := 0;
 {$ENDIF}
   try
     textstyle := Canvas.TextStyle;
@@ -2071,6 +2080,22 @@ begin
       SelectClipRgn(Canvas.Handle, clipRgn);
 {$ENDIF}
     end;
+{$IFDEF MSWINDOWS}
+    if Rotation <> 0 then
+    begin
+      // The whole text turns around its corner, as in the PDF
+      rotrad := Rotation / 10 * (2 * PI / 360);
+      xform.eM11 := cos(rotrad);
+      xform.eM12 := -sin(rotrad) * aintdpiy / aintdpix;
+      xform.eM21 := sin(rotrad) * aintdpix / aintdpiy;
+      xform.eM22 := cos(rotrad);
+      xform.eDx := Round(ARect.Left * aintdpix / 1440);
+      xform.eDy := Round(ARect.Top * aintdpiy / 1440);
+      oldGraphicsMode := SetGraphicsMode(Canvas.Handle, GM_ADVANCED);
+      SetWorldTransform(Canvas.Handle, xform);
+      ARect := Classes.Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    end;
+{$ENDIF}
 
     recsize := ARect;
     if not assigned(npdfdriver) then
@@ -2127,6 +2152,15 @@ begin
       begin
         ComputeGlyphPixPositions(larray[i], lineAlign, ARect, aintdpix, allPixPos, allDx);
         nposy := posy + larray[i].TopPos - ascent;
+        if drawbackground then
+        begin
+          // The glyphs are drawn without their background
+          Canvas.Brush.Style := bsSolid;
+          Canvas.Brush.Color := BackColor;
+          Canvas.FillRect(Classes.Rect(allPixPos[0], Round(nposy * aintdpiy / 1440),
+            allPixPos[High(allPixPos)] + allDx[High(allDx)],
+            Round((nposy + larray[i].Height) * aintdpiy / 1440)));
+        end;
         if IsHtml then
           DrawGlyphBackgrounds(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle, ptFontSize);
         DrawGlyphRuns(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle, ptFontSize);
@@ -2150,6 +2184,11 @@ begin
     Canvas.Font.Style := origFontStyle;
   finally
 {$IFDEF MSWINDOWS}
+    if oldGraphicsMode <> 0 then
+    begin
+      ModifyWorldTransform(Canvas.Handle, xform, MWT_IDENTITY);
+      SetGraphicsMode(Canvas.Handle, oldGraphicsMode);
+    end;
     if Clipping then
     begin
       RestoreDC(Canvas.Handle, savedDC);

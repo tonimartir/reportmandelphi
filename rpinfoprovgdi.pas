@@ -1857,7 +1857,8 @@ begin
      else
      begin
       apchar:=PWideChar(Integer(potm)+Integer(potm^.otmpFamilyName));
-      data.FamilyName:=StrPas(PWideChar(apchar));
+      // (its characters were read as wide ones, and a string of FPC has not them)
+      data.FamilyName:=apchar;
       apchar:=PWideChar(Integer(potm)+Integer(potm^.otmpFullName));
       data.FullName:=apchar;
       apchar:=PWideChar(Integer(potm)+Integer(potm^.otmpStyleName));

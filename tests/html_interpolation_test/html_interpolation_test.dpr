@@ -24,6 +24,10 @@ uses
 {$IFDEF UNIX}
   cwstring,
 {$ENDIF}
+{$IFDEF FPC}
+  // The strings in UTF-8, as in a program of the LCL
+  LazUTF8,
+{$ENDIF}
   SysUtils, Classes, Variants,
   rptypes, rpreport, rpsubreport, rpsection, rplabelitem;
 

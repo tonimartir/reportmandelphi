@@ -2298,7 +2298,10 @@ begin
    rotrad:=Rotation/10*(2*PI/360);
    SWriteLine(FFile.FsTempStream,NumberToText(cos(rotrad))+' '+NumberToText(sin(rotrad))+' '+
     NumberToText(-sin(rotrad))+' '+NumberToText(cos(rotrad))+' 0 0 cm');
-   ARect:=Rect(0,FFile.FPageHeight,ARect.Right-ARect.Left,FFile.FPageHeight+ARect.Bottom-ARect.Top);
+   ARect.Right:=ARect.Right-ARect.Left;
+   ARect.Left:=0;
+   ARect.Bottom:=FFile.FPageHeight+ARect.Bottom-ARect.Top;
+   ARect.Top:=FFile.FPageHeight;
    Rotation:=0;
   end;
   singleline:=(Alignment AND AlignmentFlags_SingleLine)>0;

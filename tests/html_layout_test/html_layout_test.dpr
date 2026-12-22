@@ -31,6 +31,10 @@ uses
 {$IFDEF UNIX}
   cwstring,
 {$ENDIF}
+{$IFDEF FPC}
+  // The strings in UTF-8, as in a program of the LCL
+  LazUTF8,
+{$ENDIF}
   SysUtils, Classes, Types, DateUtils,
   rptypes, rpmetafile, rpreport, rpsubreport, rpsection, rplabelitem,
   rppdfdriver;
