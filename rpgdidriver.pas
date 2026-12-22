@@ -754,7 +754,11 @@ begin
   if toprinter then
   begin
     if metafilepage.UpdatedPageSize then
-      DoNewPage(metafilepage.Orientation, metafilepage.PageSizeQt)
+    begin
+      DoNewPage(metafilepage.Orientation, metafilepage.PageSizeQt);
+      // The margins of the printer depend on the paper
+      pagemargins := GetPageMarginsTWIPS;
+    end
     else
       Printer.NewPage;
   end
@@ -2544,7 +2548,6 @@ begin
             metafile.papersource, metafile.duplex, pconfig);
       end;
       UpdatePrinterFontList;
-      pagemargins := GetPageMarginsTWIPS;
       // Get the time
       mmfirst := TimeGetTime;
       gdidriver := TRpGDIDriver.Create;
@@ -2603,6 +2606,9 @@ begin
           rpgraphutilsvcl.RpMessageBox(E.Message);
         end;
       end;
+      // The margins of the printer depend on the orientation and on the paper,
+      // both selected above
+      pagemargins := GetPageMarginsTWIPS;
       pagecopies := 1;
       reportcopies := 1;
 
@@ -2674,7 +2680,11 @@ begin
             begin
               apage := metafile.Pages[i];
               if totalcount > 0 then
+              begin
                 gdidriver.NewPage(apage);
+                if apage.UpdatedPageSize then
+                  pagemargins := gdidriver.pagemargins;
+              end;
               Inc(totalcount);
               for j := 0 to apage.ObjectCount - 1 do
               begin

@@ -3758,7 +3758,6 @@ begin
     offset:=PrinterSelection(metafile.PrinterSelect,metafile.papersource,metafile.duplex,pconfig);
   end;
   //UpdatePrinterFontList;
-  pagemargins:=GetPageMarginsTWIPS;
   // Get the time
   mmfirst:=GetTickCount;
   gdidriver:=TRpGDIDriver.Create;
@@ -3819,6 +3818,8 @@ begin
      rpgraphutilslcl.RpMessageBox(E.Message);
     end;
    end;
+   // The margins of the printer depend on the orientation, selected above
+   pagemargins:=GetPageMarginsTWIPS;
    pagecopies:=1;
    reportcopies:=1;
 
