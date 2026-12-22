@@ -626,6 +626,7 @@ begin
       Datainfo.Items[index].Disconnect;
       UpdateParamsBeforeOpen(index,true);
       Datainfo.Items[index].Connect(DatabaseInfo,params);
+      UpdateAliasDataset(index);
      end;
     end
     else
@@ -644,6 +645,7 @@ begin
         Datainfo.Items[index].Disconnect;
         UpdateParamsBeforeOpen(index,true);
         Datainfo.Items[index].Connect(DatabaseInfo,params);
+        UpdateAliasDataset(index);
        end;
       end
      end;

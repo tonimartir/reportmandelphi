@@ -298,6 +298,7 @@ type
     function OnParamInfo(ParamName:String;index:integer):String;
     procedure CheckIfDataAvailable;
     procedure UpdateParamsBeforeOpen(index:integer;doeval:boolean);
+    procedure UpdateAliasDataset(index:integer);
     procedure DefineProperties(Filer:TFiler);override;
     procedure  DoPrintInternal;
     property OnWorkProgress:TMetaFileWorkProgress read FOnWorkProgress write
@@ -2345,6 +2346,23 @@ begin
  end;
 end;
 
+// A dataset that is not opened on start has no object when the aliases of the
+// evaluator are assigned: its fields were unknown when it was opened later
+procedure TRpBaseReport.UpdateAliasDataset(index:integer);
+var
+ aliasindex:integer;
+begin
+ aliasindex:=FDataAlias.List.IndexOf(DataInfo.Items[index].Alias);
+ if aliasindex<0 then
+  exit;
+{$IFDEF USERPDATASET}
+ if DataInfo.Items[index].Cached then
+  FDataAlias.List.Items[aliasindex].Dataset:=DataInfo.Items[index].CachedDataset
+ else
+{$ENDIF}
+  FDataAlias.List.Items[aliasindex].Dataset:=DataInfo.Items[index].Dataset;
+end;
+
 function TRpBaseReport.ReOpenOp(datasetname:String;sql:Widestring):BOolean;
 var
  adata:TRpDatainfoItem;
@@ -2363,6 +2381,7 @@ begin
  end;
  adata.SQLOverride:=sql;
  adata.Connect(DatabaseInfo,Params);
+ UpdateAliasDataset(index);
 end;
 
 function TRpBaseReport.Newlanguage(alanguage:integer):integer;
