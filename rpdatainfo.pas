@@ -330,6 +330,7 @@ type
    FFDConnection:TFDConnection;
    FFDTransaction:TFDTransaction;
    FFDInternalTransaction:TFDTransaction;
+   FFDUseConnectionTransaction:Boolean;
 {$ENDIF}
 {$IFDEF FPC}
    FSQLDBInternalConnection: TSQLConnection;
@@ -415,6 +416,12 @@ type
     write FFDConnection;
    property FDTransaction:TFDTransaction read FFDTransaction
     write FFDTransaction;
+   // With an FDConnection of the application and no FDTransaction, the datasets
+   // of the report use the default transaction of that connection instead of an
+   // own one, so they see what the application has not committed yet: what the
+   // BDE driver did, as it used the opened TDatabase of the application
+   property FDUseConnectionTransaction:Boolean read FFDUseConnectionTransaction
+    write FFDUseConnectionTransaction;
 {$ENDIF}
 {$IFDEF FPC}
    property SQLDBConnection: TSQLConnection read FSQLDBConnection write FSQLDBConnection;
@@ -549,6 +556,9 @@ type
 {$ENDIF}
 {$IFDEF USEBDE}
    procedure SetRangeForTable(lastrange:boolean);
+{$ENDIF}
+{$IFDEF FIREDAC}
+   procedure SetRangeForFDTable;
 {$ENDIF}
   protected
     procedure DefineProperties(Filer:TFiler);override;
@@ -706,6 +716,10 @@ uses
 {$ENDIF}
 {$IFDEF USEBDE}
  rpeval,
+{$ELSE}
+{$IFDEF FIREDAC}
+ rpeval,
+{$ENDIF}
 {$ENDIF}
 {$IFDEF LINUX}
  {$IFNDEF FPC}
@@ -3009,7 +3023,7 @@ begin
         FFDTransaction:=TFDTransaction(FFDInternalConnection.Transaction);
         FFDInternalTransaction:=FFDTransaction;
        end;
-       if Not Assigned(FFDTransaction) then
+       if Not Assigned(FFDTransaction) and Not FFDUseConnectionTransaction then
        begin
         FFDInternalTransaction:=TFDTransaction.Create(nil);
         FFDInternalTransaction.Connection:=FFDConnection;
@@ -3017,7 +3031,7 @@ begin
        end;
        if FFDConnection.Connected then
        begin
-        if FFDTransaction=FFDInternalTransaction then
+        if Assigned(FFDInternalTransaction) and (FFDTransaction=FFDInternalTransaction) then
         begin
          if not FFDInternalTransaction.Active then
           FFDInternalTransaction.StartTransaction;
@@ -3055,7 +3069,7 @@ begin
         end;
         raise;
        end       ;
-       if FFDTransaction=FFDInternalTransaction then
+       if Assigned(FFDInternalTransaction) and (FFDTransaction=FFDInternalTransaction) then
        begin
         if not FFDInternalTransaction.Active then
          FFDInternalTransaction.StartTransaction;
@@ -3230,6 +3244,101 @@ begin
     atable.IndexFields[i].AsVariant:=eval.EvaluateText(alist.Strings[i]);
    end;
   end;
+  atable.ApplyRange;
+ finally
+  alist.free;
+ end;
+end;
+{$ENDIF}
+
+{$IFDEF FIREDAC}
+type
+ // Closing a table with a range, FireDAC clears the range but not its counts of
+ // fields: the next range open at the end gave no rows (end <= null). The table
+ // can not be created again instead, the aliases of the evaluator and the
+ // details of this table keep a reference to it
+ TRpFDTableRange=class(TFDTable)
+  public
+   procedure ClearRangeFieldCounts;
+ end;
+
+procedure TRpFDTableRange.ClearRangeFieldCounts;
+begin
+ FRangeFromFieldCount:=0;
+ FRangeToFieldCount:=0;
+end;
+
+// The first and last values of the range of a table (BDEFirstRange and
+// BDELastRange, one expression for each index field), as SetRangeForTable does
+// with the BDE: a range without first or last values is open at that end.
+// Last values for only the first fields of the index leave out the rows with
+// those values, as in the BDE (the fields without a value are null, and any
+// value goes after them): from 1 to 3 does not give the rows of 3
+procedure TRpDatainfoitem.SetRangeForFDTable;
+var
+ report:TRpReport;
+ eval:TRpEvaluator;
+ atable:TFDTable;
+ alist:TStringList;
+ lastvalues:integer;
+
+ // Gives the count of index fields with a value
+ function AssignValues(const values:string):integer;
+ var
+  i:integer;
+ begin
+  Result:=0;
+  alist.Text:=values;
+  for i:=0 to alist.count-1 do
+  begin
+   if Length(alist.Strings[i])>0 then
+   begin
+    atable.IndexFields[i].AsVariant:=eval.EvaluateText(alist.Strings[i]);
+    inc(Result);
+   end;
+  end;
+ end;
+
+ // The fields of the index of the report: IndexFieldCount also counts those
+ // of the primary key, that FireDAC adds at the end
+ function IndexFieldsCount:integer;
+ var
+  index:integer;
+  fieldnames:string;
+ begin
+  fieldnames:=FBDEIndexFields;
+  if Length(FBDEIndexName)>0 then
+  begin
+   fieldnames:='';
+   index:=atable.IndexDefs.IndexOf(FBDEIndexName);
+   if index>=0 then
+    fieldnames:=atable.IndexDefs[index].Fields;
+  end;
+  if Length(fieldnames)=0 then
+  begin
+   Result:=atable.IndexFieldCount;
+   exit;
+  end;
+  alist.Text:=StringReplace(fieldnames,';',#10,[rfReplaceAll]);
+  Result:=alist.Count;
+ end;
+
+begin
+ report:=TRpDataInfoList(Collection).FReport As TRpReport;
+ eval:=report.Evaluator;
+ atable:=TFDTable(FSQLInternalQuery);
+ if (Length(Trim(FBDEFirstRange))=0) and (Length(Trim(FBDELastRange))=0) then
+  exit;
+ TRpFDTableRange(atable).ClearRangeFieldCounts;
+ alist:=TStringList.Create;
+ try
+  // An end without values (no index field assigned) is open
+  atable.SetRangeStart;
+  AssignValues(FBDEFirstRange);
+  atable.SetRangeEnd;
+  lastvalues:=AssignValues(FBDELastRange);
+  if (lastvalues>0) and (lastvalues<IndexFieldsCount) then
+   atable.KeyExclusive:=true;
   atable.ApplyRange;
  finally
   alist.free;
@@ -4311,6 +4420,10 @@ begin
        FDataLink.datainfoitem:=self;
        FDataLink.DataSource:=FMasterSource;
        FDataLink.dbinfoitem:=databaseinfo.ItemByName(FDatabaseAlias);
+       // A table follows its master as in the BDE driver: the master fields
+       // against the index fields of the table
+       if FSQLInternalQuery is TFDTable then
+        TFDTable(FSQLInternalQuery).MasterFields:=BDEMasterFields;
        TFDCustomQuery(FSQLInternalQuery).DataSource:=FMasterSource;
 {$IFDEF USERPDATASET}
        if datainfosource.cached then
@@ -4374,6 +4487,10 @@ begin
      SetRangeForTable(true);
     end;
    end;
+{$ENDIF}
+{$IFDEF FIREDAC}
+   if FSQLInternalQuery is TFDTable then
+    SetRangeForFDTable;
 {$ENDIF}
 {$IFDEF USERPDATASET}
    if cached then
