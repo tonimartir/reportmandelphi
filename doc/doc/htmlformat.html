@@ -254,8 +254,10 @@
   <tr><td><code>&lt;s&gt;</code>, <code>&lt;strike&gt;</code>, <code>&lt;del&gt;</code></td><td>Strikethrough</td></tr>
   <tr><td><code>&lt;br&gt;</code></td><td>Line break</td></tr>
   <tr><td><code>&lt;font face="Name" size="N" color="#RRGGBB"&gt;</code></td><td>Font family, size and color</td></tr>
-  <tr><td><code>&lt;span style="font-family:Name; font-size:Npt; color:#RRGGBB"&gt;</code></td><td>Font family, size and color. The <code>style</code> of any other tag is read too</td></tr>
-  <tr><td><code>&lt;p&gt;</code>, <code>&lt;div&gt;</code> and the other blocks</td><td>A line each one</td></tr>
+  <tr><td><code>&lt;span style="font-family:Name; font-size:Npt; color:#RRGGBB; background-color:#RRGGBB"&gt;</code></td><td>Font family, size, color and the color behind the text. The <code>style</code> of any other tag is read too</td></tr>
+  <tr><td><code>&lt;mark&gt;</code></td><td>Text on yellow</td></tr>
+  <tr><td><code>&lt;p&gt;</code>, <code>&lt;div&gt;</code> and the other blocks</td><td>A line each one, or several when they do not fit</td></tr>
+  <tr><td><code>&lt;p style="text-align:center"&gt;</code>, <code>&lt;p align="center"&gt;</code>, <code>&lt;center&gt;</code></td><td>The alignment of a paragraph, a block, a heading or an item of a list</td></tr>
   <tr><td><code>&lt;h1&gt;</code> to <code>&lt;h6&gt;</code></td><td>A bold line, from 18 to 10 points</td></tr>
   <tr><td><code>&lt;ul&gt;</code>, <code>&lt;ol&gt;</code>, <code>&lt;li&gt;</code></td><td>A line per item, with its bullet or its number; nested lists are indented</td></tr>
   <tr><td><code>&lt;table&gt;</code>, <code>&lt;tr&gt;</code>, <code>&lt;td&gt;</code>, <code>&lt;th&gt;</code></td><td>A line per row, its cells between bars: <code>1 | 2</code></td></tr>
@@ -266,10 +268,17 @@
 <p>Sizes are in points; <code>px</code> is read as points, and the sizes relative to
   another one (<code>em</code>, <code>%</code>) are ignored. Colors accept
   <code>#RRGGBB</code>, <code>#RGB</code>, a color name of CSS, <code>rgb()</code> or
-  <code>hsl()</code>. The HTML
+  <code>hsl()</code>. The color behind a text is painted behind its letters, not to the
+  whole width of the paragraph. The HTML
   entities <code>&amp;nbsp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>,
   <code>&amp;amp;</code>, <code>&amp;quot;</code> and <code>&amp;#39;</code> are
   decoded.</p>
+
+<p>The alignment can be <code>left</code>, <code>center</code>, <code>right</code>,
+  <code>start</code> or <code>end</code> (<code>justify</code> is <code>left</code>). A
+  paragraph without it takes the one of its container and, if there is none, the
+  alignment of the component. The cells of a table have no alignment, because each
+  row is a line of text.</p>
 
 <h3>Interpolating expressions with {{ }}</h3>
 <p>When Is Html is True, every <code>{{ expression }}</code> found in the text is
@@ -278,6 +287,18 @@
   functions, for example <code>{{CUSTOMER.NAME}}</code> or
   <code>{{UPPER(CUSTOMER.CITY)}}</code>. If an expression cannot be evaluated, the
   original <code>{{...}}</code> placeholder is left untouched.</p>
+<p>The value is a <b>text</b>, printed as it is: a name like
+  <code>FRUIT MIX &lt;200G&gt;</code> or <code>R&amp;D</code> comes out complete, and
+  its characters do not change the format of the text around it. When the value is
+  <b>HTML</b>, write three braces, <code>{{{ expression }}}</code>, and its tags are
+  read: with <code>&lt;b&gt;bold&lt;/b&gt; text</code> in the field,
+  <code>{{{NOTES.BODY}}}</code> prints <b>bold</b> text, and
+  <code>{{NOTES.BODY}}</code> prints <code>&lt;b&gt;bold&lt;/b&gt; text</code>.</p>
+<p>The expression can also be written as an HTML editor saves it, with
+  <code>&amp;gt;</code> for <code>&gt;</code> or <code>&amp;quot;</code> for a quote:
+  <code>{{IIF(SALES.TOTAL&amp;gt;5,'high','low')}}</code>.</p>
+<p><b>Up to version 4.0.24</b> the value of <code>{{ }}</code> was read as HTML. A
+  report that prints HTML fields with two braces has to use three.</p>
 
 <h3>Labels and expressions behave differently</h3>
 <p>Where you place the HTML and the <code>{{ }}</code> markers depends on the
@@ -288,13 +309,15 @@
   label text. For example, set the label text to:</p>
 <p><code>Customer: &lt;b&gt;{{CUSTOMER.NAME}}&lt;/b&gt;</code></p>
 <p><b>TRpExpression</b> &ndash; the HTML must be produced by the expression
-  itself, so a field value is inserted in one of two equivalent ways:</p>
+  itself, so a field value is inserted in one of two ways:</p>
 <ul>
   <li>Concatenate the field inside the expression:
     <code>'&lt;b&gt;'+CUSTOMER.NAME+'&lt;/b&gt;'</code></li>
   <li>Return a string literal that contains the mustaches:
     <code>'&lt;b&gt;{{CUSTOMER.NAME}}&lt;/b&gt;'</code></li>
 </ul>
+<p>The result of the expression is HTML, so with the first way a <code>&lt;</code> in
+  the name is read as a tag; with the second one it is printed.</p>
 <p>In both cases Is Html must be True. For expressions, the display format is
   applied to the evaluated value before the HTML and the <code>{{ }}</code>
   interpolation are processed.</p>

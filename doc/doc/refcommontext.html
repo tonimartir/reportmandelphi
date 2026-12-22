@@ -477,7 +477,7 @@
         <td><code>&lt;span&gt;</code></td>
         <td>
           Inline formatting with CSS style attribute. Supports font-family,
-          font-size (in pt or px) and color properties.
+          font-size (in pt or px), color and background-color properties.
         </td>
         <td>
           <code
@@ -525,6 +525,22 @@
           grey.
         </td>
         <td><code>color: #FF0000</code> or <code>color: red</code></td>
+      </tr>
+      <tr>
+        <td><code>background-color</code></td>
+        <td>
+          Sets the color behind the text, with the same values as color.
+        </td>
+        <td><code>background-color: #1F4E9E</code></td>
+      </tr>
+      <tr>
+        <td><code>text-align</code></td>
+        <td>
+          Sets the alignment of a paragraph, a block, a heading or an item of a
+          list: left, center, right, start or end. The others have the
+          alignment of the component.
+        </td>
+        <td><code>&lt;p style="text-align: center"&gt;</code></td>
       </tr>
     </table>
 
@@ -582,7 +598,10 @@
       double-brace placeholders: <code>{{expression}}</code>. Before the HTML is
       parsed, the engine scans the text for all occurrences of
       <code>{{...}}</code> and replaces them with the evaluated result of the
-      enclosed expression.
+      enclosed expression. The result is a text, printed as it is. When it is
+      HTML, use three braces, <code>{{{expression}}}</code>, for its tags to be
+      read. See
+      <a href="htmlformat.html">HTML formatting and interpolation</a>.
     </p>
     <p>
       The expressions use the same evaluator as TRpExpression components, so any
