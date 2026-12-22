@@ -1678,6 +1678,7 @@ begin
       fontDataCache.Free;
     end;
     if Length(Result) > 0 then Result[High(Result)].lastline := True;
+    AlignHtmlLines(Result, Segments);
   finally
     Segments.Free;
     lineSubTexts.Free;

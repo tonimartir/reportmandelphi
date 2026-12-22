@@ -1183,6 +1183,7 @@ type
     HasColor: Boolean;
     BackColor: Integer;
     HasBackColor: Boolean;
+    Align: TRpTextAlign;
   end;
 
   TRpCTGlyph = record
@@ -1267,7 +1268,8 @@ var
 
   procedure AddRange(const AText: UnicodeString; const AFamily: string;
     ABold, AItalic: Boolean; ASize: Double; AHasSize: Boolean; AStyle, AColor: Integer;
-    AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean);
+    AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean;
+    AAlign: TRpTextAlign);
   var
     q: Integer;
   begin
@@ -1288,6 +1290,7 @@ var
     ranges[q].HasColor := AHasColor;
     ranges[q].BackColor := ABackColor;
     ranges[q].HasBackColor := AHasBackColor;
+    ranges[q].Align := AAlign;
     plain := plain + AText;
   end;
 
@@ -1335,12 +1338,12 @@ begin
             AddRange(segText, seg.FontFamily, pdfFont.Bold or (hsBold in seg.Styles),
               pdfFont.Italic or (hsItalic in seg.Styles),
               IfThen(seg.HasFontSize, seg.FontSize, FontSize), seg.HasFontSize, p,
-              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor)
+              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor, seg.Align)
           else
             AddRange(segText, baseName, pdfFont.Bold or (hsBold in seg.Styles),
               pdfFont.Italic or (hsItalic in seg.Styles),
               IfThen(seg.HasFontSize, seg.FontSize, FontSize), seg.HasFontSize, p,
-              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor);
+              seg.Color, seg.HasColor, seg.BackColor, seg.HasBackColor, seg.Align);
         end;
       finally
         segs.Free;
@@ -1348,7 +1351,7 @@ begin
     end
     else
       AddRange(Text, baseName, pdfFont.Bold, pdfFont.Italic, FontSize, False, 0, 0, False,
-        0, False);
+        0, False, rtaNone);
     SetLength(charRange, Length(plain));
     for r := 0 to High(ranges) do
       for i := ranges[r].Start to ranges[r].Start + ranges[r].Len - 1 do
@@ -1585,6 +1588,9 @@ begin
                 lineInfo.Height := Round(lineHeight);
                 lineInfo.LineHeight := Round(lineHeight);
                 lineInfo.lastline := False;
+                lineInfo.Align := rtaNone;
+                if (lineInfo.Position > 0) and (lineInfo.Position <= Length(plain)) then
+                  lineInfo.Align := ranges[charRange[lineInfo.Position - 1]].Align;
                 SetLength(Result, Length(Result) + 1);
                 Result[High(Result)] := lineInfo;
                 if lineInfo.Width > maxWidth then

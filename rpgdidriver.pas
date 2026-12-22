@@ -1020,7 +1020,7 @@ begin
              end;
              TextRectHtml(Canvas, rec, astring, obj.Alignment, obj.CutText,
                obj.WordWrap, obj.FontRotation, obj.FontStyle, drawbackground,
-               CLXColorToVCLColor(obj.BackColor));
+               CLXColorToVCLColor(obj.BackColor), true, obj.RightToLeft);
           end
           else
           if (UseExactPdfText and (obj.FontRotation = 0) and
@@ -2098,7 +2098,7 @@ procedure TRpGDIDriver.TextRectHtml(Canvas: TCanvas; ARect: TRect;
   BackColor: TColor; IsHtml: Boolean; RightToLeft: Boolean);
 var
   recsize: TRect;
-  i: integer;
+  i, lineAlign: integer;
   posx, posy: integer;
   singleline: boolean;
   larray: TRpLineInfoArray;
@@ -2195,9 +2195,10 @@ begin
       posx := ARect.Left;
 
       // Horizontal alignment
-      if ((Alignment AND AlignmentFlags_AlignRight) > 0) then
+      lineAlign := RpLineAlignment(larray[i], Alignment, RightToLeft);
+      if ((lineAlign AND AlignmentFlags_AlignRight) > 0) then
         posx := ARect.Right - larray[i].Width
-      else if (Alignment AND AlignmentFlags_AlignHCenter) > 0 then
+      else if (lineAlign AND AlignmentFlags_AlignHCenter) > 0 then
         posx := ARect.Left + (((ARect.Right - ARect.Left) - larray[i].Width) div 2);
 
       // Draw glyphs grouped by style AND font family AND font size
@@ -2205,7 +2206,7 @@ begin
       // This prevents GDI from re-applying bidi/shaping (which breaks Arabic)
       if Length(larray[i].Glyphs) > 0 then
       begin
-        ComputeGlyphPixPositions(larray[i], Alignment, ARect, aintdpix, allPixPos, allDx);
+        ComputeGlyphPixPositions(larray[i], lineAlign, ARect, aintdpix, allPixPos, allDx);
         nposy := posy + larray[i].TopPos - ascent;
         if IsHtml then
           DrawGlyphBackgrounds(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle);

@@ -313,7 +313,7 @@ begin
   Result:='font-size:'+StringReplace(FormatFloat('0.##',Segment.FontSize),',','.',[rfReplaceAll])+'pt';
 end;
 
-function BuildHtmlFromSegments(Segments:THtmlSegmentList):WideString;
+function HtmlOfSegments(Segments:THtmlSegmentList):WideString;
 var
  Segment:THtmlSegment;
  HtmlSegment,StyleText:WideString;
@@ -359,6 +359,71 @@ begin
    HtmlSegment:='<b>'+HtmlSegment+'</b>';
 
   Result:=Result+HtmlSegment;
+ end;
+end;
+
+// The segments as HTML again. The lines of the paragraphs with an alignment go in
+// a block that says it, whose end is the line feed of its last line
+function BuildHtmlFromSegments(Segments:THtmlSegmentList):WideString;
+var
+ Block:THtmlSegmentList;
+ Segment,Part:THtmlSegment;
+ Align:TRpTextAlign;
+ LineStart:Boolean;
+ Index,First:Integer;
+
+ procedure AddPart(Last:Integer);
+ begin
+  if Last>=First then
+  begin
+   Part:=Segment.CloneWithText(Copy(Segment.Text,First,Last-First+1));
+   Block.Add(Part);
+  end;
+ end;
+
+ procedure FlushBlock;
+ begin
+  if Block.Count=0 then
+   exit;
+  if Align=rtaNone then
+   Result:=Result+HtmlOfSegments(Block)
+  else
+  begin
+   Part:=Block[Block.Count-1];
+   if Copy(Part.Text,Length(Part.Text),1)=#10 then
+    Part.Text:=Copy(Part.Text,1,Length(Part.Text)-1);
+   if Copy(Part.Text,Length(Part.Text),1)=#13 then
+    Part.Text:=Copy(Part.Text,1,Length(Part.Text)-1);
+   Result:=Result+'<div style="text-align:'+HtmlAlignText(Align)+'">'+HtmlOfSegments(Block)+'</div>';
+  end;
+  Block.Clear;
+ end;
+
+begin
+ Result:='';
+ Align:=rtaNone;
+ LineStart:=True;
+ Block:=THtmlSegmentList.Create(True);
+ try
+  for Segment in Segments do
+  begin
+   First:=1;
+   for Index:=1 to Length(Segment.Text) do
+   begin
+    if LineStart and (Segment.Align<>Align) then
+    begin
+     AddPart(Index-1);
+     First:=Index;
+     FlushBlock;
+     Align:=Segment.Align;
+    end;
+    LineStart:=Segment.Text[Index]=#10;
+   end;
+   AddPart(Length(Segment.Text));
+  end;
+  FlushBlock;
+ finally
+  Block.Free;
  end;
 end;
 

@@ -3,7 +3,7 @@ unit rphtmlparser;
 interface
 
 uses
-  Classes, SysUtils,
+  Classes, SysUtils, rptypes,
 {$IFDEF FPC}
   Generics.Collections;
 {$ELSE}
@@ -27,11 +27,13 @@ type
     FHasColor: Boolean;
     FBackColor: Integer;
     FHasBackColor: Boolean;
+    FAlign: TRpTextAlign;
   public
     constructor Create(const AText: string; AStyles: THtmlStyles;
       const AFontFamily: string = ''; AFontSize: Single = 0; AHasFontSize: Boolean = False;
       AColor: Integer = 0; AHasColor: Boolean = False;
-      ABackColor: Integer = 0; AHasBackColor: Boolean = False);
+      ABackColor: Integer = 0; AHasBackColor: Boolean = False;
+      AAlign: TRpTextAlign = rtaNone);
     { A copy with another text }
     function CloneWithText(const AText: string): THtmlSegment;
     property Text: string read FText write FText;
@@ -44,6 +46,8 @@ type
     { The color behind the text, as Color }
     property BackColor: Integer read FBackColor write FBackColor;
     property HasBackColor: Boolean read FHasBackColor write FHasBackColor;
+    { The alignment of its paragraph }
+    property Align: TRpTextAlign read FAlign write FAlign;
   end;
 
   { A list of HTML segments }
@@ -53,7 +57,8 @@ type
 { Parses an HTML string into a list of segments with applied styles.
   Supports <b>, <strong>, <i>, <em>, <u>, <s>, <strike>, <del>, <br>,
   <font face="..." size="..." color="...">, <mark> and the font-family, font-size,
-  color and background-color of the style of any tag. Lists, headings, links and tables are lines of
+  color and background-color of the style of any tag, and the alignment of the
+  paragraphs (text-align, align, <center>). Lists, headings, links and tables are lines of
   text: an item with its marker, a row with its cells between bars.
   Decodes basic HTML entities.
   The same rules, and the same cases to test them (tests/html_parser_test), as
@@ -62,6 +67,13 @@ function ParseHtml(const AText: string; const DefaultFontFamily: string = ''): T
 
 { A color of a segment as #RRGGBB }
 function HtmlColorText(AColor: Integer): string;
+
+{ An alignment as text-align writes it }
+function HtmlAlignText(AAlign: TRpTextAlign): string;
+
+{ Gives each line of an HTML text the alignment of its paragraph. The lines are
+  measured without it: only their position changes }
+procedure AlignHtmlLines(var ALines: TRpLineInfoArray; ASegments: THtmlSegmentList);
 
 implementation
 
@@ -72,7 +84,8 @@ uses
 
 constructor THtmlSegment.Create(const AText: string; AStyles: THtmlStyles;
   const AFontFamily: string; AFontSize: Single; AHasFontSize: Boolean;
-  AColor: Integer; AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean);
+  AColor: Integer; AHasColor: Boolean; ABackColor: Integer; AHasBackColor: Boolean;
+  AAlign: TRpTextAlign);
 begin
   FText := AText;
   FStyles := AStyles;
@@ -83,18 +96,53 @@ begin
   FHasColor := AHasColor;
   FBackColor := ABackColor;
   FHasBackColor := AHasBackColor;
+  FAlign := AAlign;
 end;
 
 function THtmlSegment.CloneWithText(const AText: string): THtmlSegment;
 begin
   Result := THtmlSegment.Create(AText, FStyles, FFontFamily, FFontSize, FHasFontSize,
-    FColor, FHasColor, FBackColor, FHasBackColor);
+    FColor, FHasColor, FBackColor, FHasBackColor, FAlign);
 end;
 
 function HtmlColorText(AColor: Integer): string;
 begin
   Result := '#' + IntToHex(AColor and $FF, 2) + IntToHex((AColor shr 8) and $FF, 2) +
     IntToHex((AColor shr 16) and $FF, 2);
+end;
+
+function HtmlAlignText(AAlign: TRpTextAlign): string;
+const
+  Names: array[TRpTextAlign] of string = ('', 'left', 'center', 'right', 'start', 'end');
+begin
+  Result := Names[AAlign];
+end;
+
+procedure AlignHtmlLines(var ALines: TRpLineInfoArray; ASegments: THtmlSegmentList);
+var
+  i, j, SegEnd: Integer;
+  Ends: array of Integer;
+  Aligned: Boolean;
+begin
+  // The positions count the characters of the text in UTF-16, from 1
+  SetLength(Ends, ASegments.Count);
+  SegEnd := 0;
+  Aligned := False;
+  for j := 0 to ASegments.Count - 1 do
+  begin
+    SegEnd := SegEnd + Length(WideString(ASegments[j].Text));
+    Ends[j] := SegEnd;
+    Aligned := Aligned or (ASegments[j].Align <> rtaNone);
+  end;
+  for i := 0 to High(ALines) do
+  begin
+    ALines[i].Align := rtaNone;
+    j := 0;
+    while Aligned and (j < ASegments.Count) and (ALines[i].Position > Ends[j]) do
+      Inc(j);
+    if Aligned and (j < ASegments.Count) then
+      ALines[i].Align := ASegments[j].Align;
+  end;
 end;
 
 const
@@ -406,6 +454,19 @@ begin
   end;
 end;
 
+{ A value of text-align. The HTML texts are not justified: justify is left }
+function ParseTextAlign(const AValue: string): TRpTextAlign;
+var
+  S: string;
+begin
+  S := LowerCase(Trim(AValue));
+  if S = 'justify' then
+    S := 'left';
+  Result := High(TRpTextAlign);
+  while (Result > rtaNone) and (S <> HtmlAlignText(Result)) do
+    Dec(Result);
+end;
+
 { A font-size in points. A pixel is a point, as it has always been in the
   reports. A size relative to the one of the item (em, %) is not known here:
   the text keeps its size }
@@ -479,6 +540,7 @@ type
     HasColor: Boolean;
     BackColor: Integer;
     HasBackColor: Boolean;
+    Align: TRpTextAlign;
   end;
 
   THtmlNode = class;
@@ -490,7 +552,7 @@ type
   public
     Name: string;
     Text: string;
-    Style, Face, Size, Color, Start: string;
+    Style, Face, Size, Color, Start, Align: string;
     Parent: THtmlNode;
     Children: THtmlNodes;
     // A line made from a list, a table, a heading... and if it comes from one
@@ -509,6 +571,7 @@ type
     function HasText: Boolean;
     procedure GetTexts(AList: THtmlNodes);
     procedure InheritStyle(const AStyle: string);
+    procedure NormalizeAlign;
   end;
 
   { Reads the HTML as browsers do and writes it as lines of text. A segment
@@ -665,6 +728,49 @@ begin
   // something is the one in force (see ApplyFormat)
   if AStyle <> '' then
     Style := AStyle + ';' + Style;
+end;
+
+// Only the blocks have an alignment, and it goes in the style for their lines to
+// inherit it. Not the parts of a table: a row is one line, without columns
+procedure THtmlNode.NormalizeAlign;
+var
+  Index, p, i: Integer;
+  Declaration, Value, Rest: string;
+  LAlign, LValue: TRpTextAlign;
+begin
+  LAlign := rtaNone;
+  if Pos('text-align', LowerCase(Style)) > 0 then
+  begin
+    Rest := '';
+    Index := 1;
+    while Index <= Length(Style) do
+    begin
+      Declaration := NextPart(Style, ';', Index);
+      p := Pos(':', Declaration);
+      if LowerCase(Trim(Copy(Declaration, 1, p - 1))) <> 'text-align' then
+        Rest := Rest + Declaration + ';'
+      else
+      begin
+        // The last declaration with a known value is the one in force
+        Value := Copy(Declaration, p + 1, Length(Declaration));
+        p := Pos('!', Value);
+        if p > 0 then
+          Value := Copy(Value, 1, p - 1);
+        LValue := ParseTextAlign(Value);
+        if LValue <> rtaNone then
+          LAlign := LValue;
+      end;
+    end;
+    Style := Rest;
+  end;
+  if LAlign = rtaNone then
+    LAlign := ParseTextAlign(Align);
+  if (LAlign = rtaNone) and (Name = 'center') then
+    LAlign := rtaCenter;
+  if (LAlign <> rtaNone) and (IsLine or IsList or InTags(Name, TAGS_HEADING + TAGS_BLOCK)) then
+    Style := Style + ';text-align:' + HtmlAlignText(LAlign);
+  for i := 0 to Children.Count - 1 do
+    Children[i].NormalizeAlign;
 end;
 
 { THtmlDocument }
@@ -1006,7 +1112,10 @@ begin
       ANode.Color := Value
     else
     if AttrName = 'start' then
-      ANode.Start := Value;
+      ANode.Start := Value
+    else
+    if AttrName = 'align' then
+      ANode.Align := Value;
   end;
 end;
 
@@ -1534,6 +1643,7 @@ end;
 
 procedure THtmlDocument.RewriteBlocks;
 begin
+  FBody.NormalizeAlign;
   RewriteChildren(FBody, 0);
 end;
 
@@ -1624,7 +1734,11 @@ begin
       SetColor(Value)
     else
     if (Prop = 'background-color') or (Prop = 'background') then
-      SetBackground(Value);
+      SetBackground(Value)
+    else
+    // Only the lines have it (see NormalizeAlign)
+    if (Prop = 'text-align') and ANode.IsLine then
+      AFormat.Align := ParseTextAlign(Value);
   end;
 end;
 
@@ -1652,14 +1766,16 @@ var
          and (LastSeg.Color = AFormat.Color)
          and (LastSeg.HasColor = AFormat.HasColor)
          and (LastSeg.BackColor = AFormat.BackColor)
-         and (LastSeg.HasBackColor = AFormat.HasBackColor) then
+         and (LastSeg.HasBackColor = AFormat.HasBackColor)
+         and (LastSeg.Align = AFormat.Align) then
       begin
         LastSeg.Text := LastSeg.Text + Text;
         Exit;
       end;
     end;
     Segments.Add(THtmlSegment.Create(Text, AFormat.Styles, AFormat.FontFamily, AFormat.FontSize,
-      AFormat.HasFontSize, AFormat.Color, AFormat.HasColor, AFormat.BackColor, AFormat.HasBackColor));
+      AFormat.HasFontSize, AFormat.Color, AFormat.HasColor, AFormat.BackColor, AFormat.HasBackColor,
+      AFormat.Align));
   end;
 
   procedure AddNode(ANode: THtmlNode; const AFormat: THtmlFormat);
@@ -1696,6 +1812,7 @@ begin
   Format.HasColor := False;
   Format.BackColor := 0;
   Format.HasBackColor := False;
+  Format.Align := rtaNone;
 
   Document := THtmlDocument.Create;
   try

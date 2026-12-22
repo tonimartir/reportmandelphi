@@ -472,6 +472,7 @@ var
   charStyles: array of Integer;
   charBackColors: array of Integer;
   charHasBackColor: array of Boolean;
+  charAligns: array of TRpTextAlign;
 {$IFDEF FPC}
   inTag: Boolean;
   firstStrongRTL: Boolean;
@@ -636,6 +637,7 @@ begin
       SetLength(charStyles, Length(PlainText));
       SetLength(charBackColors, Length(PlainText));
       SetLength(charHasBackColor, Length(PlainText));
+      SetLength(charAligns, Length(PlainText));
 {$IFDEF FPC}
       MapPos := 0;
       for Seg in Segments do
@@ -679,6 +681,7 @@ begin
           charStyles[ci] := StyleVal;
           charBackColors[ci] := Seg.BackColor;
           charHasBackColor[ci] := Seg.HasBackColor;
+          charAligns[ci] := Seg.Align;
         end;
         MapPos := MapPos + SegLen;
       end;
@@ -844,6 +847,9 @@ begin
       LineInfo.LineHeight := Round((FontMetrics.Ascent + FontMetrics.Descent + FontMetrics.LineGap) * scale * DIP_TO_TWIPS_FACTOR);
       LineInfo.Height := Round(LineInfo.LineHeight);
       LineInfo.lastline := (i = Renderer.Lines.Count - 1);
+      LineInfo.Align := rtaNone;
+      if (LineInfo.Position > 0) and (LineInfo.Position <= Length(charAligns)) then
+        LineInfo.Align := charAligns[LineInfo.Position - 1];
 
       RectTopTwips := RectTopTwips + LineInfo.LineHeight;
 
@@ -1413,6 +1419,7 @@ begin
 
     if Length(Result) > 0 then
       Result[High(Result)].lastline := True;
+    AlignHtmlLines(Result, Segments);
 
    finally
     lineSubTexts.Free;

@@ -55,6 +55,8 @@ begin
     Add('c=' + IntToHex(Segment.Color, 6));
   if Segment.HasBackColor then
     Add('b=' + IntToHex(Segment.BackColor, 6));
+  if HtmlAlignText(Segment.Align) <> '' then
+    Add('a=' + HtmlAlignText(Segment.Align));
 end;
 
 // The runs of the other engines: here a new line is always a segment, there it

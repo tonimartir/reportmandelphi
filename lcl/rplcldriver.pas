@@ -1988,7 +1988,7 @@ procedure TRpGDIDriver.TextRectHtml(Canvas: TCanvas; ARect: TRect; Text: Widestr
   IsHtml: Boolean = True; RightToLeft: Boolean = False; ptFontSize: Integer = 0);
 var
   recsize: TRect;
-  i: integer;
+  i, lineAlign: integer;
   posx, posy: integer;
   singleline: boolean;
   larray: TRpLineInfoArray;
@@ -2116,15 +2116,16 @@ begin
         ascent := larray[0].TopPos;
       posx := ARect.Left;
 
-      if ((Alignment AND AlignmentFlags_AlignRight) > 0) then
+      lineAlign := RpLineAlignment(larray[i], Alignment, RightToLeft);
+      if ((lineAlign AND AlignmentFlags_AlignRight) > 0) then
         posx := ARect.Right - larray[i].Width
-      else if (Alignment AND AlignmentFlags_AlignHCenter) > 0 then
+      else if (lineAlign AND AlignmentFlags_AlignHCenter) > 0 then
         posx := ARect.Left + (((ARect.Right - ARect.Left) - larray[i].Width) div 2);
 
 {$IFDEF MSWINDOWS}
       if Length(larray[i].Glyphs) > 0 then
       begin
-        ComputeGlyphPixPositions(larray[i], Alignment, ARect, aintdpix, allPixPos, allDx);
+        ComputeGlyphPixPositions(larray[i], lineAlign, ARect, aintdpix, allPixPos, allDx);
         nposy := posy + larray[i].TopPos - ascent;
         if IsHtml then
           DrawGlyphBackgrounds(Canvas, larray[i], allPixPos, allDx, nposy, aintdpiy, BaseFontStyle, ptFontSize);
@@ -3395,7 +3396,7 @@ var
   lwidths: array of integer;
   lwords: TRpWideStrings;
   singleline, dojustify: boolean;
-  i, index, posx, posy, linetop, currpos, alinedif, alinesize, decowidth: integer;
+  i, index, lineAlign, posx, posy, linetop, currpos, alinedif, alinesize, decowidth: integer;
   astring, aword: WideString;
 begin
   ResolveTextDpi(adpix, adpiy, aintdpix, aintdpiy);
@@ -3461,13 +3462,15 @@ begin
     for i := 0 to Length(larray) - 1 do
     begin
       posx := ARect.Left;
-      if (Alignment and AlignmentFlags_AlignRight) > 0 then
+      lineAlign := RpLineAlignment(larray[i], Alignment, RightToLeft);
+      if (lineAlign and AlignmentFlags_AlignRight) > 0 then
         posx := ARect.Right - larray[i].Width;
-      if (Alignment and AlignmentFlags_AlignHCenter) > 0 then
+      if (lineAlign and AlignmentFlags_AlignHCenter) > 0 then
         posx := ARect.Left + (((ARect.Right - ARect.Left) - larray[i].Width) div 2);
       astring := Copy(Text, larray[i].Position, larray[i].Size);
-      dojustify := ((Alignment and AlignmentFlags_AlignHJustify) > 0) and
-        (not larray[i].LastLine) and (not RightToLeft);
+      // An HTML text is not justified, as in the PDF canvas
+      dojustify := ((lineAlign and AlignmentFlags_AlignHJustify) > 0) and
+        (not larray[i].LastLine) and (not RightToLeft) and (not IsHtml);
       if dojustify then
       begin
         // Space shared between the words, same arithmetic as the PDF canvas

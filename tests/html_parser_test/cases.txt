@@ -2,7 +2,7 @@
 # TypeScript (typescript/packages/reportman-metafile/test) and Delphi / Lazarus (tests/html_parser_test
 # in its repository). "> " is the HTML, with \n for a line feed; "= " the runs, one in each [...]:
 # the text and {format}, B bold, I italic, U underline, S strike out, f= font, z= size in points, c= color
-# and b= background as BGR. The C# test writes the results again with --write: review them before keeping them.
+# and b= background as BGR, a= the alignment of the paragraph. The C# test writes the results again with --write: review them before keeping them.
 
 > plain text
 = [plain text]
@@ -374,7 +374,7 @@
 = [ab]
 
 > <p align="center" class="x">a</p>
-= [a\n]
+= [a{a=center}][\n]
 
 > <P STYLE="COLOR:RED">a</P>
 = [a{c=0000FF}][\n]
@@ -519,3 +519,108 @@
 
 > <section style="background-color:yellow">x</section>
 = [x{b=00FFFF}][\n]
+
+> <p style="text-align:center">centered</p><p>item</p>
+= [centered{a=center}][\nitem\n]
+
+> <p style="text-align:left">l</p><p style="text-align:right">r</p><p style="text-align:justify">j</p><p style="text-align:start">s</p><p style="text-align:end">e</p>
+= [l{a=left}][\n][r{a=right}][\n][j{a=left}][\n][s{a=start}][\n][e{a=end}][\n]
+
+> <P STYLE="Text-Align: CENTER">upper case</P>
+= [upper case{a=center}][\n]
+
+> <p align="center">old</p><p align=right>old</p><p align="JUSTIFY">old</p>
+= [old{a=center}][\n][old{a=right}][\n][old{a=left}][\n]
+
+> <p align="right" style="text-align:center">style first</p>
+= [style first{a=center}][\n]
+
+> <p align="right" style="text-align:inherit">not known</p><p align="top">nor this</p>
+= [not known{a=right}][\nnor this\n]
+
+> <p style="text-align:center;text-align:bad">the last known</p><p style="text-align:center;text-align:right !important">right</p>
+= [the last known{a=center}][\n][right{a=right}][\n]
+
+> <div align="center"><p>inherited</p><p align="left">own</p><p>inherited</p></div>after
+= [inherited\n{a=center}][own{a=left}][\ninherited\n{a=center}][\nafter]
+
+> <div style="text-align:right">a<div>b</div>c</div>d
+= [ab\nc{a=right}][\nd]
+
+> <center>one<br>two</center>three
+= [one\ntwo{a=center}][\nthree]
+
+> <center style="text-align:right">its own style</center>
+= [its own style{a=right}][\n]
+
+> <center><p>p</p><h2>heading</h2></center>
+= [p{a=center}][\n][heading{B z=16 a=center}][\n]
+
+> <h1 align="center">Title</h1><h3 style="text-align:end;color:#ff0000">Sub</h3>text
+= [Title{B z=18 a=center}][\n][Sub{B z=14 c=0000FF a=end}][\ntext]
+
+> <p style="text-align:center">first<br>second<br><br>third</p>
+= [first\nsecond\n\nthird{a=center}][\n]
+
+> <p style="text-align:center">one <b>two</b> <span style="color:#ff0000">three</span></p>
+= [one {a=center}][two{B a=center}][ {a=center}][three{c=0000FF a=center}][\n]
+
+> <ul style="text-align:center"><li>a</li><li style="text-align:right">b</li></ul>
+= [  • a{a=center}][\n][  • b{a=right}][\n]
+
+> <ul><li align="center">a</li><li>b<ul><li>c</li></ul></li></ul>
+= [  • a{a=center}][\n  • b\n      • c\n]
+
+> <div style="text-align:center"><ol><li>a</li></ol></div>
+= [  1. a{a=center}][\n]
+
+> <blockquote style="text-align:center">q<p>r</p></blockquote>
+= [q{a=center}][\n][r{a=center}][\n]
+
+> <section align="right"><p>s</p></section>
+= [s{a=right}][\n]
+
+> <span style="text-align:center">not a paragraph</span>
+= [not a paragraph]
+
+> <b align="center">nor this</b>
+= [nor this{B}]
+
+> <p><span style="text-align:center">nor inside one</span></p>
+= [nor inside one\n]
+
+> <table><tr><td align="center">a</td><td style="text-align:right">b</td></tr></table>
+= [a | b\n]
+
+> <table align="center" style="text-align:center"><tr align="right"><td>a</td><td>b</td></tr></table>
+= [a | b\n]
+
+> <table><tr><td><p style="text-align:center">a</p></td><td>b</td></tr></table>
+= [a | b\n]
+
+> <div align="center"><table><tr><td align="right">a</td><td>b</td></tr></table></div>
+= [a | b{a=center}][\n]
+
+> <table><tr><td align="center">layout</td></tr><tr><td><p align="center">paragraph</p></td></tr></table>
+= [layout\n][paragraph{a=center}][\n]
+
+> <p style="text-align:center"></p><p>x</p>
+= [\nx\n]
+
+> text<p style="text-align:center">after a text</p>
+= [text][after a text{a=center}][\n]
+
+> <p style="background-color:#1f4e9e;color:#ffffff;text-align:center"><u>all together</u></p>
+= [all together{U c=FFFFFF b=9E4E1F a=center}][\n]
+
+> <div style="text-align:center"><div style="text-align:left"><div>inner</div></div>outer</div>
+= [inner\n{a=left}][\nouter{a=center}][\n]
+
+> <p style="text-align:center">unclosed<p>next
+= [unclosed{a=center}][\nnext\n]
+
+> <p data-align="center">not the attribute</p><p style="x-text-align:center">nor the property</p>
+= [not the attribute\nnor the property\n]
+
+> <div style="text-align:start">start<br>two</div><div style="text-align: end ;">end</div>
+= [start\ntwo{a=start}][\n][end{a=end}][\n]

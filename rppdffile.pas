@@ -342,6 +342,9 @@ type
 
 
 function PDFCompatibleText (astring:Widestring;adata:TRpTTFontData;pdffont:TRpPDFFont):String;
+// The alignment flags to place a line: the ones of the item, with the horizontal
+// alignment of the paragraph of the line when it has its own (HTML text)
+function RpLineAlignment(const ALine:TRpLineInfo;AAlignment:integer;ARightToLeft:boolean):integer;
 function NumberToText (Value:double):string;
 {$IFDEF FPC}
 function EncodePDFText(const text: WideString): string;
@@ -2183,6 +2186,32 @@ begin
  SWriteLine(FFile.FsTempStream,'Q');
 end;
 
+function RpLineAlignment(const ALine:TRpLineInfo;AAlignment:integer;ARightToLeft:boolean):integer;
+var
+ align:TRpTextAlign;
+begin
+ Result:=AAlignment;
+ align:=ALine.Align;
+ if align=rtaNone then
+  exit;
+ if align=rtaStart then
+ begin
+  if ARightToLeft then
+   align:=rtaRight;
+ end
+ else
+  if (align=rtaEnd) and (not ARightToLeft) then
+   align:=rtaRight;
+ Result:=Result and not (AlignmentFlags_AlignLeft or AlignmentFlags_AlignRight or
+  AlignmentFlags_AlignHCenter or AlignmentFlags_AlignHJustify);
+ case align of
+  rtaCenter: Result:=Result or AlignmentFlags_AlignHCenter;
+  rtaRight: Result:=Result or AlignmentFlags_AlignRight;
+ else
+  Result:=Result or AlignmentFlags_AlignLeft;
+ end;
+end;
+
 // The text a line of HTML stands for, for the /ActualText of its glyphs (12-10-2026): its
 // position and size count the text laid out, without the tags, so the source copied from
 // them was a piece of HTML («<span style=...», «<b>C#</b>») shifted from the line. Viewers
@@ -2204,7 +2233,7 @@ procedure TRpPDFCanvas.TextRect(ARect: TRect; Text: Widestring;
                        Rotation:integer;RightToLeft:Boolean;IsHtml:Boolean);
 var
  recsize:TRect;
- i,index:integer;
+ i,index,lineAlign:integer;
  posx,posY,currpos,alinedif:integer;
  singleline:boolean;
  astring:WideString;
@@ -2279,24 +2308,27 @@ begin
   for i:=0 to Length(linfo)-1 do
   begin
    posX:=ARect.Left;
+   lineAlign:=RpLineAlignment(lInfo[i],Alignment,RightToLeft);
    // Aligns horz.
-   if  ((Alignment AND AlignmentFlags_AlignRight)>0) then
+   if  ((lineAlign AND AlignmentFlags_AlignRight)>0) then
    begin
     // recsize.right contains the width of the full text
     PosX:=ARect.Right-lInfo[i].Width;
    end;
    // Aligns horz.
-   if (Alignment AND AlignmentFlags_AlignHCenter)>0 then
+   if (lineAlign AND AlignmentFlags_AlignHCenter)>0 then
    begin
     PosX:=ARect.Left+(((Arect.Right-Arect.Left)-lInfo[i].Width) div 2);
    end;
 
 
    astring:=Copy(Text,linfo[i].Position,lInfo[i].Size);
+   // An HTML text is not justified: the words were taken from its source, with
+   // the tags
 {$IFDEF FPC}
-   dojustifyline := (((Alignment AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft));
+   dojustifyline := (((lineAlign AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft) AND (NOT IsHtml));
 {$ELSE}
-   var dojustifyline: Boolean := (((Alignment AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft));
+   var dojustifyline: Boolean := (((lineAlign AND AlignmentFlags_AlignHJustify)>0) AND (NOT lInfo[i].LastLine) AND (NOT RightToLeft) AND (NOT IsHtml));
 {$ENDIF}
    if dojustifyline then
    begin
@@ -3584,6 +3616,7 @@ begin
 //   info.TopPos:=arec.Bottom-leading;
    info.TopPos:=Length(Result)*linespacing;
    info.lastline:=createsnewline;
+   info.Align:=rtaNone;
    arec.Bottom:=arec.Bottom+info.height;
    asize:=0;
    offset:=0;
@@ -3615,6 +3648,7 @@ begin
   info.TopPos:=Length(Result)*linespacing;
   arec.Bottom:=arec.Bottom+info.height;
   info.lastline:=true;
+  info.Align:=rtaNone;
         SetLength(Result, Length(Result) + 1);
         Result[High(Result)] := info;
  end;

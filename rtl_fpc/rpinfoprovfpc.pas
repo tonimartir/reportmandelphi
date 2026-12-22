@@ -405,6 +405,7 @@ begin
       LineInfo.LineHeight := LineHeight;
       LineInfo.step      := rpcpi12;
       LineInfo.lastline  := (i = lineCount - 1);
+      LineInfo.Align     := rtaNone;
       LineInfo.Text      := string(lines[i]);
       SetLength(LineInfo.Glyphs, 0);
 

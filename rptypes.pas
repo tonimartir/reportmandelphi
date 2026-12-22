@@ -145,6 +145,9 @@ type
    HasBackColor: Boolean;
  end;
  TGlyphPosArray = array of TGlyphPos;
+ // The horizontal alignment that a paragraph of an HTML text says it has: none is
+ // the one of the item. Start and end depend on whether it is right to left
+ TRpTextAlign=(rtaNone,rtaLeft,rtaCenter,rtaRight,rtaStart,rtaEnd);
  TRpLineInfo=record
   Position:integer;
   Size:integer;
@@ -156,6 +159,8 @@ type
   LineHeight: double;
   Glyphs:TGlyphPosArray;
   Text:string;
+  // Of its paragraph, in an HTML text
+  Align:TRpTextAlign;
  end;
  TRpLineInfoArray = array of TRpLineInfo;
 
