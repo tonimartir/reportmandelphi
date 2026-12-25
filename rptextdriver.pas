@@ -105,6 +105,7 @@ type
    procedure UpdatePrinterConfig;
    procedure FillEspcapes(FPrinterDriverName:String);
    procedure WritePageSize;
+   function LineSpacingCode(op:TPrinterRawOp;units:integer):String;
   public
    LoadOemConvert:Boolean;
    MemStream:TMemoryStream;
@@ -173,6 +174,26 @@ const
  AlignmentFlags_AlignRight = 2 { $2 };
 
 
+
+// The bytes for the printer: the codes as they are and the letters in the Ansi
+// code page. WriteStringToStream of rpmetafile, declared after the one of rptypes,
+// hid it since 15-10-2024: it writes the length before each text, and UTF-8.
+procedure WriteBytesToStream(const astring:string;deststream:TStream);
+var
+ i:integer;
+ bytes:AnsiString;
+begin
+ bytes:='';
+ for i:=1 to Length(astring) do
+ begin
+  if Ord(astring[i])<256 then
+   bytes:=bytes+AnsiChar(Byte(Ord(astring[i])))
+  else
+   bytes:=bytes+AnsiString(astring[i]);
+ end;
+ if Length(bytes)>0 then
+  deststream.Write(bytes[1],Length(bytes));
+end;
 
 constructor TRpTextDriver.Create;
 var
@@ -284,45 +305,42 @@ begin
  FPageHeight:=report.CustomY;
  selectedprinter:=report.PrinterSelect;
  UpdatePrinterConfig;
- WriteStringToStream(escapecodes[rpescapeinitprinter],MemStream);
+ WriteBytesToStream(escapecodes[rpescapeinitprinter],MemStream);
  // Set line spacing
- if FLinesPerInch=600 then
-  WriteStringToStream(escapecodes[rplinespace6],MemStream)
- else
- if FLinesPerInch=800 then
-  WriteStringToStream(escapecodes[rplinespace8],MemStream)
- else
- begin
-  if ((Length(escapecodes[rplinespace7_72])>0) AND (FLinesPerInch=972)) then
-  begin
-   WriteStringToStream(escapecodes[rplinespace7_72],MemStream)
-  end
-  else
-  begin
-   if (Length(escapecodes[rplinespacen_216])>0) then
-   begin
-    astring:=escapecodes[rplinespacen_216];
-    astring:=astring+Chr(Round(1/(FLinesPerInch/100)*216));
-    WriteStringToStream(astring,MemStream);
-   end
-   else
-   if (Length(escapecodes[rplinespacen_180])>0) then
-   begin
-    astring:=escapecodes[rplinespacen_180];
-    astring:=astring+Chr(Round(1/(FLinesPerInch/100)*180));
-    WriteStringToStream(astring,MemStream);
-   end
-   else
-   if (Length(escapecodes[rplinespacen_60])>0) then
-   begin
-    astring:=escapecodes[rplinespacen_60];
-    astring:=astring+Chr(Round(1/(FLinesPerInch/100)*60));
-    WriteStringToStream(astring,MemStream);
-   end;
-  end
+ astring:='';
+ case FLinesPerInch of
+  600:
+   astring:=escapecodes[rplinespace6];
+  800:
+   astring:=escapecodes[rplinespace8];
+  972:
+   astring:=escapecodes[rplinespace7_72];
  end;
+ // Without a code of its own (the receipt printers at 8 lines per inch), the one
+ // that takes the spacing
+ if Length(astring)<1 then
+  astring:=LineSpacingCode(rplinespacen_216,216);
+ if Length(astring)<1 then
+  astring:=LineSpacingCode(rplinespacen_180,180);
+ if Length(astring)<1 then
+ begin
+  // ESC 3 n of the receipt printers counts in the vertical motion unit of each
+  // one, not in the 1/60 of the name (which stays for a custom code). TM-T88: 1/360 of an inch ('GS P x y
+  // [Default] x = 180, y = 360', Epson, TM-T88III series Specification).
+  // TM-U210: 1/144 ('The vertical motion unit is 1/144 inch. The default value
+  // is n = 24', Epson, ESC/POS Application Programming Guide 10.01, ESC 3).
+  // The same in C# (PrintOutText.WriteInterLine) and in TypeScript.
+  if Pos('EPSONTM88',UpperCase(FPrinterDriverName))=1 then
+   astring:=LineSpacingCode(rplinespacen_60,360)
+  else
+  if Pos('EPSONTMU210',UpperCase(FPrinterDriverName))=1 then
+   astring:=LineSpacingCode(rplinespacen_60,144)
+  else
+   astring:=LineSpacingCode(rplinespacen_60,60);
+ end;
+ WriteBytesToStream(astring,MemStream);
  if DrawerBefore then
-  WriteStringToStream(escapecodes[rpescapepulse],MemStream);
+  WriteBytesToStream(escapecodes[rpescapepulse],MemStream);
  // Set page size
  if report.PageSize<0 then
  begin
@@ -341,6 +359,15 @@ begin
  WritePageSize;
 end;
 
+// A line spacing code with its value: the inches of a line, in units of
+// 1/units of an inch
+function TRpTextDriver.LineSpacingCode(op:TPrinterRawOp;units:integer):String;
+begin
+ Result:=escapecodes[op];
+ if Length(Result)>0 then
+  Result:=Result+Chr(Min(Round(1/(FLinesPerInch/100)*units),255));
+end;
+
 procedure TRpTextDriver.EndDocument;
 var
  cutclearlines:Boolean;
@@ -354,12 +381,12 @@ begin
   cutclearlines:=true;
  WriteCurrentPage(cutclearlines);
 
- WriteStringToStream(escapecodes[rpescapeendprint],MemStream);
+ WriteBytesToStream(escapecodes[rpescapeendprint],MemStream);
  // Tear off
- WriteStringToStream(escapecodes[rpescapetearoff],MemStream);
+ WriteBytesToStream(escapecodes[rpescapetearoff],MemStream);
  // MemStream.Write;
  if DrawerAfter then
-  WriteStringToStream(escapecodes[rpescapepulse],MemStream);
+  WriteBytesToStream(escapecodes[rpescapepulse],MemStream);
  MemStream.Seek(0,soFromBeginning);
 end;
 
@@ -696,7 +723,7 @@ begin
  begin
   s:=#27+#38+#108+Chr(High(FLines)+1)+#80;
  end;
- WriteStringToStream(s,MemStream);
+ WriteBytesToStream(s,MemStream);
 end;
 
 
@@ -1215,9 +1242,45 @@ begin
  Result:=steptotwips(step);
 end;
 
+// Whether a line without word wrap is cut where its box ends. A long
+// description over the amount beside it reads as another amount, so it is cut;
+// but a figure (digits and no letters: a quantity, an amount, a date) is written
+// whole, because cut it is another one: 120 in two columns would be 12.
+// The same rule in C# (PrintOutText.EndsAtBox) and in TypeScript.
+function EndsAtBox(const text:string;first,last,boxindex:integer):boolean;
+var
+ i,code:integer;
+ digits:boolean;
+begin
+ Result:=false;
+ if boxindex<1 then
+  exit;
+ // Only spaces, or the end of the line, beyond the box
+ while (last>=first) and CharInSet(text[last],[' ',#10,#13]) do
+  dec(last);
+ if last<boxindex then
+  exit;
+ digits:=false;
+ for i:=first to last do
+ begin
+  code:=Ord(text[i]);
+  if CharInSet(text[i],['A'..'Z','a'..'z']) or ((code>=$C0) and (code<$2000))
+   or ((code>=$2C00) and (code<$D800)) then
+  begin
+   Result:=true;
+   exit;
+  end;
+  if CharInSet(text[i],['0'..'9']) then
+   digits:=true;
+ end;
+ Result:=not digits;
+end;
+
 procedure TRpTextDriver.CalculateTextExtent(text:WideString;var Rect:TRect;
     WordBreak:Boolean;singleline:Boolean;fontstep:TRpFontStep);
 var
+ boxindex:integer;
+ boxwidth:double;
  astring:string;
  i:integer;
  asize:double;
@@ -1263,6 +1326,9 @@ begin
  i:=1;
  alastsize:=0;
  lockspace:=false;
+ // The first character that does not fit, without word wrap, and the width before it
+ boxindex:=0;
+ boxwidth:=0;
  while i<=Length(astring) do
  begin
   newsize:=CalcCharWidth(astring[i],fontstep);
@@ -1303,6 +1369,11 @@ begin
   end
   else
   begin
+   if (asize+newsize>recwidth) and (boxindex=0) then
+   begin
+    boxindex:=i;
+    boxwidth:=asize;
+   end;
    asize:=asize+newsize;
   end;
   if not singleline then
@@ -1335,6 +1406,12 @@ begin
    end;
  //Added by Luciano Enzweiler - 08 Feb, 2004 - End
    info.Width:=Round((asize));
+   if EndsAtBox(astring,position,i,boxindex) then
+   begin
+    info.Size:=boxindex-position;
+    info.Width:=Round(boxwidth);
+   end;
+   boxindex:=0;
    info.height:=Round((TWIPS_PER_INCHESS/(FLinesPerInch/100)));
    info.TopPos:=arec.Bottom;
    arec.Bottom:=arec.Bottom+info.height;
@@ -1358,6 +1435,11 @@ begin
   info.Position:=position;
   info.Size:=Length(astring)-position+1;
   info.Width:=Round((asize+1));
+  if EndsAtBox(astring,position,Length(astring),boxindex) then
+  begin
+   info.Size:=boxindex-position;
+   info.Width:=Round(boxwidth);
+  end;
   info.height:=Round((TWIPS_PER_INCHESS/(FLinesPerInch/100)));
   info.TopPos:=arec.Bottom;
   arec.Bottom:=arec.Bottom+info.height;
@@ -1480,10 +1562,15 @@ end;
 }
 procedure TRpTextDriver.NewLineInfo(info:TRpLineInfo);
 begin
- if FLineInfoMaxItems<=FLineInfoCount-1 then
+ // Nothing allocated it (the constructor did until 10-12-2025) and any text was
+ // an access violation; and it grew one line too late
+ if FLineInfoCount>=FLineInfoMaxItems then
  begin
-  SetLength(FLineInfo,FLineInfoMaxItems*2);
-  FLineInfoMaxItems:=FLineInfoMaxItems*2;
+  if FLineInfoMaxItems<1 then
+   FLineInfoMaxItems:=50
+  else
+   FLineInfoMaxItems:=FLineInfoMaxItems*2;
+  SetLength(FLineInfo,FLineInfoMaxItems);
  end;
  FLineInfo[FLineInfoCount]:=info;
  inc(FLineInfoCount);
@@ -1793,7 +1880,9 @@ begin
   else
    condcode:=mastercond;
   aselect:=0;
-  if limitedmaster then
+  // The step of FindEscapeStep: with limitedmaster alone the TM-U210 changed of
+  // font in each text
+  if (limitedmaster and condensedmaster) then
   begin
    case FontStep of
     rpcpi20:
@@ -1993,7 +2082,7 @@ begin
    if Length(codedstring)>0 then
     codedstring:=codedstring+escapecodes[rpescapelinefeed];
   end;
-  WriteStringToStream(codedstring,MemStream);
+  WriteBytesToStream(codedstring,MemStream);
  end;
 end;
 
