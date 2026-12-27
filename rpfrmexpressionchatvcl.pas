@@ -307,12 +307,6 @@ procedure TFRpChatFrame.ApplyLoadedUserAgents(
   ASelectedAgentAiId: Int64; AReloadVersion: Integer);
 var
   I: Integer;
-  LAgentAiId: Int64;
-  LAgentName: string;
-  LAgentOnline: Boolean;
-  LAgentSecret: string;
-  LAgentValue: string;
-  LParts: TStringList;
 begin
   try
     if FAISelection = nil then
@@ -321,27 +315,8 @@ begin
       Exit;
 
     FAISelection.ClearAgentEndpoints;
-    LParts := TStringList.Create;
-    try
-      LParts.Delimiter := '|';
-      LParts.StrictDelimiter := True;
-      for I := 0 to ALoadedAgents.Count - 1 do
-      begin
-        LAgentName := ALoadedAgents.Names[I];
-        LAgentValue := ALoadedAgents.ValueFromIndex[I];
-        LParts.DelimitedText := LAgentValue;
-        if LParts.Count >= 2 then
-        begin
-          LAgentAiId := StrToInt64Def(LParts[0], 0);
-          LAgentSecret := LParts[1];
-          LAgentOnline := (LParts.Count >= 3) and (LParts[2] = '1');
-          if LAgentOnline then
-            FAISelection.AddAgentEndpoint(LAgentAiId, LAgentSecret, LAgentName, True);
-        end;
-      end;
-    finally
-      LParts.Free;
-    end;
+    for I := 0 to ALoadedAgents.Count - 1 do
+      FAISelection.AddAgentEndpoint(ALoadedAgents.Names[I], ALoadedAgents.ValueFromIndex[I]);
 
     FAISelection.RestoreProviderSelection(ASelectedTier, ASelectedAgentAiId);
   finally

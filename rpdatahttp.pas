@@ -201,6 +201,8 @@ type
     // With the size of each schema in ASizes (nil = not wanted), from its
     // schemaTables: 'hubSchemaId=<tables>,<columns of the widest table>'
     function GetUserSchemas(AList, ASizes: TStrings): Boolean; overload;
+    // 'Name (Agent)=id|secret|online|levels|default level': the levels of
+    // TRpAIReasoning, separated by commas
     function GetUserAgents(AList: TStrings): Boolean;
     // The catalog of the Hub database through its Agent, as database-config
     // of app.reportman.es reads it (api/agent/readtables, readcolumns,
@@ -1065,7 +1067,7 @@ begin
   try
     LRequest.AddPair('sql', ASql);
     LRequest.AddPair('cursorPosition', TJSONNumber.Create(ACursorPosition));
-    LRequest.AddPair('mode', AMode);
+    RpAddAIModePairs(LRequest, FAITier, AMode);
     LRequest.AddPair('aiTier', FAITier);
     if FAgentSecret <> '' then
       LRequest.AddPair('agentSecret', FAgentSecret);
@@ -1119,7 +1121,7 @@ begin
     LQueries.Add(AUserPrompt);
     LRequest.AddPair('userQuery', LQueries);
     LRequest.AddPair('sqlToRefine', ASqlToRefine);
-    LRequest.AddPair('mode', AMode);
+    RpAddAIModePairs(LRequest, FAITier, AMode);
     LRequest.AddPair('complex', TJSONBool.Create(False));
     LRequest.AddPair('transcribeLanguage',
       ResolveTranscribeLanguage(AUserLanguage));
@@ -1171,7 +1173,7 @@ begin
   LRequest := TJSONObject.Create;
   try
     LRequest.AddPair('sqlToExplain', ASql);
-    LRequest.AddPair('mode', AMode);
+    RpAddAIModePairs(LRequest, FAITier, AMode);
     LRequest.AddPair('aiTier', FAITier);
     LRequest.AddPair('tecnicalExplanation', TJSONBool.Create(True));
     LRequest.AddPair('transcribeLanguage',
@@ -1222,11 +1224,7 @@ begin
       Result.AddPair('aiTier', AAITier)
     else
       Result.AddPair('aiTier', 'Standard');
-    // AIMode of the cloud: Fast or Reasoning
-    if SameText(Trim(AMode), 'Reasoning') then
-      Result.AddPair('mode', 'Reasoning')
-    else
-      Result.AddPair('mode', 'Fast');
+    RpAddAIModePairs(Result, AAITier, AMode);
     if AAgentSecret <> '' then
       Result.AddPair('agentSecret', AAgentSecret);
     if AAgentAiId <> 0 then
@@ -1744,7 +1742,7 @@ begin
     LRequest.AddPair('fix', TJSONBool.Create(AFix));
     LRequest.AddPair('cursorPosition', TJSONNumber.Create(ACursorPosition));
     LRequest.AddPair('aiTier', FAITier);
-    LRequest.AddPair('mode', AMode);
+    RpAddAIModePairs(LRequest, FAITier, AMode);
     LRequest.AddPair('semanticContextJson', ASemanticContextJson);
     if FAgentSecret <> '' then
       LRequest.AddPair('agentSecret', FAgentSecret);
@@ -1816,7 +1814,7 @@ begin
     LRequest.AddPair('fix', TJSONBool.Create(AFix));
     LRequest.AddPair('cursorPosition', TJSONNumber.Create(ACursorPosition));
     LRequest.AddPair('aiTier', FAITier);
-    LRequest.AddPair('mode', AMode);
+    RpAddAIModePairs(LRequest, FAITier, AMode);
     LRequest.AddPair('semanticContextJson', ASemanticContextJson);
     LRequest.AddPair('userQuery', TJSONArray.Create(APrompt));
     LRequest.AddPair('config', TJSONObject.Create);
@@ -2882,6 +2880,9 @@ var
   LAgentName: string;
   LIsOnline: string;
   LIsOnlineValue: TJSONValue;
+  LLevels: string;
+  LDefaultLevel: string;
+  J: Integer;
 begin
   Result := False;
   AList.Clear;
@@ -2917,12 +2918,28 @@ begin
             else
               LIsOnline := '0';
 
-            AList.Add(Format('%s (%s)=%s|%s|%s', [
+            // The reasoning levels of its model and the one it uses by
+            // itself; an Agent from before does not say them
+            LLevels := '';
+            if LItem.Values['reasoningEfforts'] is TJSONArray then
+              for J := 0 to TJSONArray(LItem.Values['reasoningEfforts']).Count - 1 do
+              begin
+                if LLevels <> '' then
+                  LLevels := LLevels + ',';
+                LLevels := LLevels + TJSONArray(LItem.Values['reasoningEfforts']).Items[J].Value;
+              end;
+            LDefaultLevel := '';
+            if LItem.Values['defaultEffort'] is TJSONString then
+              LDefaultLevel := LItem.Values['defaultEffort'].Value;
+
+            AList.Add(Format('%s (%s)=%s|%s|%s|%s|%s', [
               LName,
               LAgentName,
               LItem.Values['id'].Value,
               LItem.Values['agentSecret'].Value,
-              LIsOnline
+              LIsOnline,
+              LLevels,
+              LDefaultLevel
             ]));
           end;
           Result := True;

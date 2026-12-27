@@ -3601,6 +3601,7 @@ begin
  begin
   Result.AgentSecret := fchatframe.GetAgentSecret;
   Result.AgentAiId := fchatframe.GetAgentAiId;
+  Result.ReasoningEffort := RpAIModeEffort(fchatframe.GetAIMode);
   Result.HasAgentAiId := Result.AgentAiId <> 0;
  end;
 end;
@@ -3643,6 +3644,7 @@ end;
       begin
        Result.AgentSecret := fchatframe.GetAgentSecret;
        Result.AgentAiId := fchatframe.GetAgentAiId;
+       Result.ReasoningEffort := RpAIModeEffort(fchatframe.GetAIMode);
        Result.HasAgentAiId := Result.AgentAiId <> 0;
       end;
      end;

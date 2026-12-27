@@ -2044,7 +2044,6 @@ procedure TFRpChatFrame.ApplyLoadedUserAgents(ALoadedAgents: TStringList;
   const ASelectedTier: string; ASelectedAgentAiId: Int64; AReloadVersion: Integer);
 var
   I: Integer;
-  LParts: TStringList;
 begin
   // The payload owns the list (the VCL handler frees it here)
   if FAISelection = nil then
@@ -2052,21 +2051,8 @@ begin
   if AReloadVersion <> FUserAgentsReloadVersion then
     Exit;
   FAISelection.ClearAgentEndpoints;
-  LParts := TStringList.Create;
-  try
-    LParts.Delimiter := '|';
-    LParts.StrictDelimiter := True;
-    for I := 0 to ALoadedAgents.Count - 1 do
-    begin
-      LParts.DelimitedText := ALoadedAgents.ValueFromIndex[I];
-      // Only the online agents can answer
-      if (LParts.Count >= 3) and (LParts[2] = '1') then
-        FAISelection.AddAgentEndpoint(StrToInt64Def(LParts[0], 0), LParts[1],
-          ALoadedAgents.Names[I], True);
-    end;
-  finally
-    LParts.Free;
-  end;
+  for I := 0 to ALoadedAgents.Count - 1 do
+    FAISelection.AddAgentEndpoint(ALoadedAgents.Names[I], ALoadedAgents.ValueFromIndex[I]);
   FAISelection.RestoreProviderSelection(ASelectedTier, ASelectedAgentAiId);
 end;
 

@@ -3426,8 +3426,8 @@ begin
     Exit;
   end;
   // The AI chosen is the one of the scope "schemas" from now on
-  TRpAuthManager.Instance.SetSchemaAI(FAISelection.AITier, FAISelection.AIMode,
-    FAISelection.AgentAiId);
+  TRpAuthManager.Instance.SetSchemaAI(FAISelection.AITier,
+    FAISelection.AIModeChoice, FAISelection.AgentAiId);
   // What the copilot would send of the subschema, as it is now on screen,
   // to the AI chosen above
   LConfig := TRpApiDatabaseConfig.Create;
@@ -3682,6 +3682,8 @@ begin
     ARequest.AIMode := LAI.AIMode;
     ARequest.AgentSecret := LAI.AgentSecret;
     ARequest.AgentAiId := LAI.AgentAiId;
+    // The AI chosen is the one of the scope "schemas" from now on
+    TRpAuthManager.Instance.SetSchemaAI(LAI.AITier, LAI.AIModeChoice, LAI.AgentAiId);
     Result := True;
   finally
     LForm.Free;
@@ -3690,8 +3692,11 @@ end;
 
 procedure TFRpLocalSchemasVCL.BGenerateClick(Sender: TObject);
 var
+  LAgentAiId: Int64;
   LDomain: string;
+  LMode: string;
   LRequest: TRpSchemaGenerationRequest;
+  LTier: string;
 begin
   if (FAnalysis <> nil) or (FGeneration <> nil) then
     Exit;
@@ -3705,12 +3710,10 @@ begin
   try
     if not ChooseGenerateOptions(Self, LRequest) then
       Exit;
-    // The AI chosen is the one of the scope "schemas" from now on, and the
-    // one the Validation tab shows
-    TRpAuthManager.Instance.SetSchemaAI(LRequest.AITier, LRequest.AIMode,
-      LRequest.AgentAiId);
-    FAISelection.SelectAIMode(LRequest.AIMode);
-    FAISelection.LoadUserAgents(LRequest.AITier, LRequest.AgentAiId);
+    // The AI chosen there is the one the Validation tab shows
+    TRpAuthManager.Instance.GetSchemaAI(LTier, LMode, LAgentAiId);
+    FAISelection.SelectAIMode(LMode);
+    FAISelection.LoadUserAgents(LTier, LAgentAiId);
     LDomain := LRequest.Domain;
     FGenerationName := LRequest.SchemaName;
     if FGenerationName = '' then

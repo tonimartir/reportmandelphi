@@ -1143,6 +1143,20 @@ begin
   Pump(50);
 end;
 
+// The lines of the mode list
+function ModeNames(ASelection: TFRpAISelectionLCL): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to ASelection.ComboAIMode.Items.Count - 1 do
+  begin
+    if I > 0 then
+      Result := Result + ',';
+    Result := Result + ASelection.ComboAIMode.Items[I];
+  end;
+end;
+
 procedure TAIChatTests.TestAISelection;
 var
   LForm: TForm;
@@ -1225,8 +1239,43 @@ begin
     CheckEquals('s9', LSel.AgentSecret, 'agent secret');
     CheckEquals(9, LSel.AgentAiId, 'agent id');
     Check(not LSel.PGaugeHost.Visible, 'no credit gauge for local agents');
+    // The reasoning levels of its model instead of Fast and Reasoning
+    CheckEquals('Reasoning;medium', LSel.AIMode, 'an agent that does not say its levels');
+    CheckEquals(T(2076, 'No reasoning') + ',' + T(2083, 'With reasoning'),
+      ModeNames(LSel), 'with and without reasoning');
+    LSel.AddAgentEndpoint('Qwen (pc1)', '12|s12|1|none,low,high,xhigh|high');
+    LSel.AddAgentEndpoint('Gpt (pc1)', '15|s15|1|low,medium,high|');
+    LSel.AddAgentEndpoint('Off (pc1)', '16|s16|0|low|low');
+    CheckEquals(4, LSel.AgentEndpointCount, 'only the agents online');
+    LSel.RestoreProviderSelection('LocalAgent', 12);
+    CheckEquals('Reasoning;high', LSel.AIMode, 'the level of the model by default');
+    CheckEquals(T(2076, 'No reasoning') + ',' + T(2078, 'Low') + ',' + T(2080, 'High') +
+      ',' + T(2081, 'Very high'), ModeNames(LSel), 'the levels of the model');
+    Shot(LForm, 'ai_selection_levels');
+    LSel.RestoreProviderSelection('Standard', 0);
+    CheckEquals('Reasoning', LSel.AIMode, 'the mode the cloud had');
+    CheckEquals(T(1520, 'Fast') + ',' + T(1521, 'Reasoning'), ModeNames(LSel), 'the modes of the cloud');
+    LSel.SelectAIMode('Fast');
+    LSel.RestoreProviderSelection('LocalAgent', 12);
+    CheckEquals('Fast;none', LSel.AIMode, 'who had Fast');
+    LSel.RestoreProviderSelection('LocalAgent', 15);
+    CheckEquals('Fast;low', LSel.AIMode, 'who had Fast, a model that cannot stop');
+    LSel.ComboAIMode.ItemIndex := 2;
+    LSel.ComboAIModeChange(LSel.ComboAIMode);
+    CheckEquals('Reasoning;high', LSel.AIMode, 'a level chosen');
+    LSel.RestoreProviderSelection('Precision', 0);
+    CheckEquals('Fast', LSel.AIMode, 'the mode of the cloud is not the one of the agent');
+    LSel.RestoreProviderSelection('LocalAgent', 15);
+    CheckEquals('Reasoning;high', LSel.AIMode, 'each model remembers its level');
+    CheckEquals('Fast;15=high', LSel.AIModeChoice, 'what a screen keeps');
+    LSel.SelectAIMode('Reasoning;12=low');
+    CheckEquals('Reasoning;medium', LSel.AIMode, 'a kept choice without this model');
+    LSel.RestoreProviderSelection('LocalAgent', 12);
+    CheckEquals('Reasoning;low', LSel.AIMode, 'a kept choice with this model');
+    LSel.SelectAIMode('Reasoning;');
     LSel.ClearAgentEndpoints;
     CheckEquals('Standard', LSel.AITier, 'back to Standard when the agents go');
+    CheckEquals('Reasoning', LSel.AIMode, 'and to its mode');
     Check(LSel.PGaugeHost.Visible, 'gauge visible again');
     LSel.RestoreProviderSelection('Precision', 0);
     CheckEquals('Precision', LSel.AITier, 'provider restored');

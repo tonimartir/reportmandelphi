@@ -618,7 +618,8 @@ begin
         (LRequest.Values['mode'].Value = 'Reasoning') and
         (LRequest.Values['languageCodeIso'].Value = 'es') and
         (LRequest.Values['transcribeLanguage'].Value = 'Spanish') and
-        (LRequest.Values['agentSecret'] = nil) and (LRequest.Values['agentAiId'] = nil),
+        (LRequest.Values['agentSecret'] = nil) and (LRequest.Values['agentAiId'] = nil) and
+        (LRequest.Values['reasoningEffort'] = nil),
         'analyze: the AI and the language of the answer');
       LConfigJson := TJSONObject(LRequest.Values['config']);
       LTables := TJSONArray(LConfigJson.Values['schemaTables']);
@@ -633,12 +634,14 @@ begin
     finally
       LRequest.Free;
     end;
-    LRequest := RpAnalyzeSchemaRequestJson(LConfig, 'LocalAgent', 'Fast', 'secret', 12, '',
+    LRequest := RpAnalyzeSchemaRequestJson(LConfig, 'LocalAgent', 'Reasoning;high', 'secret', 12, '',
       'xx');
     try
       Check((LRequest.Values['aiTier'].Value = 'LocalAgent') and
         (LRequest.Values['agentSecret'].Value = 'secret') and
         (LRequest.Values['agentAiId'].Value = '12') and
+        (LRequest.Values['mode'].Value = 'Reasoning') and
+        (LRequest.Values['reasoningEffort'].Value = 'high') and
         (LRequest.Values['languageCodeIso'].Value = 'en'),
         'analyze: with the AI of an Agent');
     finally

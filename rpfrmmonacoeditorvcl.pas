@@ -958,36 +958,11 @@ procedure TFRpMonacoEditorVCL.ApplyUserAgents(AList: TStrings;
   const ASelectedTier: string; ASelectedAgentAiId: Int64);
 var
   I: Integer;
-  LAgentName: string;
-  LAgentValue: string;
-  LParts: TStringList;
-  LAgentAiId: Int64;
-  LAgentSecret: string;
-  LAgentOnline: Boolean;
 begin
   FAISelection.ClearAgentEndpoints;
 
-  LParts := TStringList.Create;
-  try
-    LParts.Delimiter := '|';
-    LParts.StrictDelimiter := True;
-    for I := 0 to AList.Count - 1 do
-    begin
-      LAgentName := AList.Names[I];
-      LAgentValue := AList.ValueFromIndex[I];
-      LParts.DelimitedText := LAgentValue;
-      if LParts.Count >= 2 then
-      begin
-        LAgentAiId := StrToInt64Def(LParts[0], 0);
-        LAgentSecret := LParts[1];
-        LAgentOnline := (LParts.Count >= 3) and (LParts[2] = '1');
-        if LAgentOnline then
-          FAISelection.AddAgentEndpoint(LAgentAiId, LAgentSecret, LAgentName, True);
-      end;
-    end;
-  finally
-    LParts.Free;
-  end;
+  for I := 0 to AList.Count - 1 do
+    FAISelection.AddAgentEndpoint(AList.Names[I], AList.ValueFromIndex[I]);
 
   FAISelection.RestoreProviderSelection(ASelectedTier, ASelectedAgentAiId);
 end;

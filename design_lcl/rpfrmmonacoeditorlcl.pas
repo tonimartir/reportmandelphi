@@ -2626,24 +2626,10 @@ procedure TFRpMonacoEditorLCL.ApplyUserAgents(AList: TStrings;
   const ASelectedTier: string; ASelectedAgentAiId: Int64);
 var
   I: Integer;
-  LParts: TStringList;
 begin
   FAISelection.ClearAgentEndpoints;
-  LParts := TStringList.Create;
-  try
-    LParts.Delimiter := '|';
-    LParts.StrictDelimiter := True;
-    for I := 0 to AList.Count - 1 do
-    begin
-      LParts.DelimitedText := AList.ValueFromIndex[I];
-      // Only the online agents can answer
-      if (LParts.Count >= 3) and (LParts[2] = '1') then
-        FAISelection.AddAgentEndpoint(StrToInt64Def(LParts[0], 0), LParts[1],
-          AList.Names[I], True);
-    end;
-  finally
-    LParts.Free;
-  end;
+  for I := 0 to AList.Count - 1 do
+    FAISelection.AddAgentEndpoint(AList.Names[I], AList.ValueFromIndex[I]);
   FAISelection.RestoreProviderSelection(ASelectedTier, ASelectedAgentAiId);
 end;
 

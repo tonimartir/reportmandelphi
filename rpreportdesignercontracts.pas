@@ -222,6 +222,44 @@ type
     property WorkingContextJson: string read FWorkingContextJson write FWorkingContextJson;
   end;
 
+  // What the mode list of a model selection offers and what is chosen: Fast
+  // and Reasoning with the AI of the cloud, and the reasoning levels the model
+  // takes with an Agent. The rules every client of Reportman AI follows (the
+  // C# designer: ReasoningLevels.cs). Shared by the VCL and LCL frames
+  TRpAIReasoning = class(TObject)
+  private
+    FAgentAiId: Int64;
+    // By AgentAiId, the level the user chose: '12=high'
+    FChosen: TStringList;
+    FCloudReasoning: Boolean;
+    FItemIndex: Integer;
+    // The levels of the model of the Agent, from less to more; empty with
+    // the cloud
+    FLevels: TStringList;
+    function Closest(const ALevel: string): Integer;
+    function GetAIMode: string;
+    function GetChoice: string;
+    function LevelName(AIndex: Integer): string;
+    procedure SetChoice(const AValue: string);
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure SelectCloud;
+    // ALevels, separated by commas, and ADefaultLevel as the API says them;
+    // both empty when the Agent does not: with and without reasoning
+    procedure SelectAgent(AAgentAiId: Int64; const ALevels, ADefaultLevel: string);
+    // The user chose this line of the list
+    procedure Choose(AIndex: Integer);
+    procedure FillNames(AItems: TStrings);
+    property ItemIndex: Integer read FItemIndex;
+    // See RpAIModeName
+    property AIMode: string read GetAIMode;
+    // What a screen keeps for the next time: the mode of the cloud and the
+    // levels chosen, 'Fast;12=high,15=low'. Setting only a mode ('Reasoning',
+    // anything else Fast) keeps the levels
+    property Choice: string read GetChoice write SetChoice;
+  end;
+
   TRpApiModifyReportRequest = class(TPersistent)
   private
     FAgentAiId: Int64;
@@ -236,6 +274,7 @@ type
     FExistingOperationsJson: string;
     FHasAgentAiId: Boolean;
     FMode: TRpReportDesignerMode;
+    FReasoningEffort: string;
     FReportDocument: string;
     FReportFormat: TRpReportDocumentFormat;
     FReturnModifiedDocument: Boolean;
@@ -270,6 +309,9 @@ type
     property HubDatabaseId: Int64 read GetHubDatabaseId write SetHubDatabaseId;
     property HubSchemaId: Int64 read GetHubSchemaId write SetHubSchemaId;
     property Mode: TRpReportDesignerMode read FMode write FMode;
+    // The reasoning level of the model of the Agent (RpAIModeEffort): sent
+    // only with ratLocalAgent
+    property ReasoningEffort: string read FReasoningEffort write FReasoningEffort;
     property ReportDocument: string read FReportDocument write FReportDocument;
     property ReportFormat: TRpReportDocumentFormat read FReportFormat write FReportFormat;
     property ReturnModifiedDocument: Boolean read FReturnModifiedDocument write FReturnModifiedDocument;
@@ -349,6 +391,7 @@ type
     FDataSources: TObjectList;
     FHasAgentAiId: Boolean;
     FMode: TRpReportDesignerMode;
+    FReasoningEffort: string;
     FUserLanguage: string;
   public
     constructor Create;
@@ -364,6 +407,9 @@ type
     property DataSources: TObjectList read FDataSources;
     property HasAgentAiId: Boolean read FHasAgentAiId write FHasAgentAiId;
     property Mode: TRpReportDesignerMode read FMode write FMode;
+    // The reasoning level of the model of the Agent (RpAIModeEffort): sent
+    // only with ratLocalAgent
+    property ReasoningEffort: string read FReasoningEffort write FReasoningEffort;
     property UserLanguage: string read FUserLanguage write FUserLanguage;
   end;
 
@@ -419,6 +465,14 @@ type
     function ElapsedSeconds: Double;
   end;
 
+// The AIMode of the model selections: 'Fast' or 'Reasoning' and, with the
+// model of an Agent, its reasoning level behind: 'Reasoning;high'. It travels
+// as one text beside the AgentAiId and is split only to write the request
+function RpAIModeName(const AAIMode: string): string;
+function RpAIModeEffort(const AAIMode: string): string;
+// "mode" and, only with the tier LocalAgent, "reasoningEffort"
+procedure RpAddAIModePairs(ARequest: TJSONObject; const AAITier, AAIMode: string);
+
 function RpReportDesignerModeToString(AMode: TRpReportDesignerMode): string;
 function RpReportDesignerModeFromString(const AValue: string): TRpReportDesignerMode;
 function RpReportDocumentFormatToString(AFormat: TRpReportDocumentFormat): string;
@@ -446,6 +500,9 @@ function RpFormatInferenceTotalsLog(AInputTokens, AOutputTokens,
   AHasCredits: Boolean; ACredits: Integer): string;
 
 implementation
+
+uses
+  rpmdconsts;
 
 function JsonValueToBoolean(AValue: TJSONValue; ADefault: Boolean): Boolean; forward;
 function JsonValueToInt(AValue: TJSONValue; ADefault: Integer): Integer; forward;
@@ -891,6 +948,207 @@ begin
     Result.Add(AStrings[I]);
 end;
 
+function RpAIModeName(const AAIMode: string): string;
+var
+  LPos: Integer;
+begin
+  Result := AAIMode;
+  LPos := Pos(';', Result);
+  if LPos > 0 then
+    Result := Copy(Result, 1, LPos - 1);
+  if SameText(Trim(Result), 'Reasoning') then
+    Result := 'Reasoning'
+  else
+    Result := 'Fast';
+end;
+
+function RpAIModeEffort(const AAIMode: string): string;
+var
+  LPos: Integer;
+begin
+  Result := '';
+  LPos := Pos(';', AAIMode);
+  if LPos > 0 then
+    Result := Trim(Copy(AAIMode, LPos + 1, MaxInt));
+end;
+
+procedure RpAddAIModePairs(ARequest: TJSONObject; const AAITier, AAIMode: string);
+begin
+  ARequest.AddPair('mode', RpAIModeName(AAIMode));
+  if SameText(Trim(AAITier), 'LocalAgent') and (RpAIModeEffort(AAIMode) <> '') then
+    ARequest.AddPair('reasoningEffort', RpAIModeEffort(AAIMode));
+end;
+
+{ TRpAIReasoning }
+
+const
+  // From less to more; 'none' is without reasoning
+  CReasoningLevels: array[0..6] of string = ('none', 'minimal', 'low',
+    'medium', 'high', 'xhigh', 'max');
+  CReasoningNames: array[0..7] of string = ('No reasoning', 'Minimal', 'Low',
+    'Medium', 'High', 'Very high', 'Maximum', 'With reasoning');
+  // The strings of CReasoningNames, one after another
+  CReasoningFirstString = 2076;
+
+function ReasoningRank(const ALevel: string): Integer;
+begin
+  Result := High(CReasoningLevels);
+  while (Result >= 0) and not SameText(CReasoningLevels[Result], Trim(ALevel)) do
+    Dec(Result);
+end;
+
+constructor TRpAIReasoning.Create;
+begin
+  inherited Create;
+  FChosen := TStringList.Create;
+  FLevels := TStringList.Create;
+  // Reasoning by default: with Fast the AI laid out the columns it added
+  // over the next ones (the samples of the welcome window, 07-11-2026)
+  FCloudReasoning := True;
+  SelectCloud;
+end;
+
+destructor TRpAIReasoning.Destroy;
+begin
+  FLevels.Free;
+  FChosen.Free;
+  inherited Destroy;
+end;
+
+procedure TRpAIReasoning.SelectCloud;
+begin
+  FAgentAiId := 0;
+  FLevels.Clear;
+  FItemIndex := Ord(FCloudReasoning);
+end;
+
+// The level if the model takes it, else the closest one above it, else its
+// highest one; an unknown one counts as medium
+function TRpAIReasoning.Closest(const ALevel: string): Integer;
+var
+  LRank: Integer;
+begin
+  LRank := ReasoningRank(ALevel);
+  if LRank < 0 then
+    LRank := ReasoningRank('medium');
+  Result := 0;
+  while (Result < FLevels.Count - 1) and (ReasoningRank(FLevels[Result]) < LRank) do
+    Inc(Result);
+end;
+
+procedure TRpAIReasoning.SelectAgent(AAgentAiId: Int64;
+  const ALevels, ADefaultLevel: string);
+var
+  I: Integer;
+  LChosen: string;
+  LSaid: TStringList;
+begin
+  FAgentAiId := AAgentAiId;
+  FLevels.Clear;
+  LSaid := TStringList.Create;
+  try
+    LSaid.CommaText := ALevels;
+    for I := 0 to High(CReasoningLevels) do
+      if LSaid.IndexOf(CReasoningLevels[I]) >= 0 then
+        FLevels.Add(CReasoningLevels[I]);
+  finally
+    LSaid.Free;
+  end;
+  if FLevels.Count = 0 then
+  begin
+    FLevels.Add('none');
+    FLevels.Add('medium');
+  end;
+  LChosen := FChosen.Values[IntToStr(AAgentAiId)];
+  if LChosen <> '' then
+    FItemIndex := Closest(LChosen)
+  else if not FCloudReasoning then
+    FItemIndex := 0
+  else
+  begin
+    // The one of the model, but never without reasoning if it has another
+    FItemIndex := FLevels.IndexOf(Trim(ADefaultLevel));
+    if FItemIndex < 0 then
+      FItemIndex := Closest('medium');
+    if FLevels[FItemIndex] = 'none' then
+      FItemIndex := Closest('low');
+  end;
+end;
+
+procedure TRpAIReasoning.Choose(AIndex: Integer);
+begin
+  if FLevels.Count = 0 then
+  begin
+    FCloudReasoning := AIndex = 1;
+    FItemIndex := Ord(FCloudReasoning);
+  end
+  else if (AIndex >= 0) and (AIndex < FLevels.Count) then
+  begin
+    FItemIndex := AIndex;
+    FChosen.Values[IntToStr(FAgentAiId)] := FLevels[AIndex];
+  end;
+end;
+
+// With only on and off, the other one is 'With reasoning'
+function TRpAIReasoning.LevelName(AIndex: Integer): string;
+var
+  LName: Integer;
+begin
+  LName := ReasoningRank(FLevels[AIndex]);
+  if (FLevels.Count = 2) and (FLevels[0] = 'none') and
+    (FLevels[1] = 'medium') and (AIndex = 1) then
+    LName := High(CReasoningNames);
+  Result := string(TranslateStr(CReasoningFirstString + LName, CReasoningNames[LName]));
+end;
+
+procedure TRpAIReasoning.FillNames(AItems: TStrings);
+var
+  I: Integer;
+begin
+  AItems.Clear;
+  if FLevels.Count = 0 then
+  begin
+    AItems.Add(string(TranslateStr(1520, 'Fast')));
+    AItems.Add(string(TranslateStr(1521, 'Reasoning')));
+  end;
+  for I := 0 to FLevels.Count - 1 do
+    AItems.Add(LevelName(I));
+end;
+
+// A level counts as Reasoning: all but without reasoning, and the lowest one
+// of a model that cannot stop
+function TRpAIReasoning.GetAIMode: string;
+begin
+  if FLevels.Count = 0 then
+  begin
+    if FCloudReasoning then
+      Result := 'Reasoning'
+    else
+      Result := 'Fast';
+  end
+  else if (FLevels[FItemIndex] <> 'none') and
+    ((FItemIndex > 0) or (FLevels.Count = 1)) then
+    Result := 'Reasoning;' + FLevels[FItemIndex]
+  else
+    Result := 'Fast;' + FLevels[FItemIndex];
+end;
+
+function TRpAIReasoning.GetChoice: string;
+begin
+  if FCloudReasoning then
+    Result := 'Reasoning;'
+  else
+    Result := 'Fast;';
+  Result := Result + FChosen.CommaText;
+end;
+
+procedure TRpAIReasoning.SetChoice(const AValue: string);
+begin
+  FCloudReasoning := RpAIModeName(AValue) = 'Reasoning';
+  if Pos(';', AValue) > 0 then
+    FChosen.CommaText := RpAIModeEffort(AValue);
+end;
+
 function RpReportDesignerModeToString(AMode: TRpReportDesignerMode): string;
 begin
   case AMode of
@@ -903,7 +1161,7 @@ end;
 
 function RpReportDesignerModeFromString(const AValue: string): TRpReportDesignerMode;
 begin
-  if SameText(AValue, 'Reasoning') then
+  if RpAIModeName(AValue) = 'Reasoning' then
     Result := rdmReasoning
   else
     Result := rdmFast;
@@ -1231,6 +1489,7 @@ begin
     FExistingOperationsJson := LSource.ExistingOperationsJson;
     FHasAgentAiId := LSource.HasAgentAiId;
     FMode := LSource.Mode;
+    FReasoningEffort := LSource.ReasoningEffort;
     FReportDocument := LSource.ReportDocument;
     FReportFormat := LSource.ReportFormat;
     FReturnModifiedDocument := LSource.ReturnModifiedDocument;
@@ -1289,6 +1548,7 @@ begin
   FAgentSecret := JsonValueToString(AObject.Values['agentSecret'], '');
   FHasAgentAiId := AObject.Values['agentAiId'] <> nil;
   FAgentAiId := JsonValueToInt64(AObject.Values['agentAiId'], 0);
+  FReasoningEffort := JsonValueToString(AObject.Values['reasoningEffort'], '');
   FConfig.FromJsonObject(LConfig);
   FReportDocument := JsonValueToString(AObject.Values['reportDocument'], '');
   FReportFormat := RpReportDocumentFormatFromString(JsonValueToString(AObject.Values['reportFormat'], 'Xml'));
@@ -1314,6 +1574,8 @@ begin
     Result.AddPair('agentSecret', FAgentSecret);
   if FHasAgentAiId then
     Result.AddPair('agentAiId', TJSONNumber.Create(FAgentAiId));
+  if (FAITier = ratLocalAgent) and (FReasoningEffort <> '') then
+    Result.AddPair('reasoningEffort', FReasoningEffort);
   Result.AddPair('config', FConfig.ToJsonObject);
   Result.AddPair('reportDocument', FReportDocument);
   Result.AddPair('reportFormat', RpReportDocumentFormatToString(FReportFormat));
@@ -1587,6 +1849,7 @@ begin
     FConfig.Assign(LSource.Config);
     FHasAgentAiId := LSource.HasAgentAiId;
     FMode := LSource.Mode;
+    FReasoningEffort := LSource.ReasoningEffort;
     FUserLanguage := LSource.UserLanguage;
     FDataSources.Clear;
     for I := 0 to LSource.DataSources.Count - 1 do
@@ -1616,6 +1879,7 @@ begin
   FAgentSecret := JsonValueToString(AObject.Values['agentSecret'], '');
   FHasAgentAiId := AObject.Values['agentAiId'] <> nil;
   FAgentAiId := JsonValueToInt64(AObject.Values['agentAiId'], 0);
+  FReasoningEffort := JsonValueToString(AObject.Values['reasoningEffort'], '');
   FUserLanguage := JsonValueToString(AObject.Values['userLanguage'], '');
   LConfig := AObject.Values['config'] as TJSONObject;
   FConfig.FromJsonObject(LConfig);
@@ -1650,6 +1914,8 @@ begin
     Result.AddPair('agentSecret', FAgentSecret);
   if FHasAgentAiId then
     Result.AddPair('agentAiId', TJSONNumber.Create(FAgentAiId));
+  if (FAITier = ratLocalAgent) and (FReasoningEffort <> '') then
+    Result.AddPair('reasoningEffort', FReasoningEffort);
   Result.AddPair('config', FConfig.ToJsonObject);
   Result.AddPair('userLanguage', FUserLanguage);
   LArray := TJSONArray.Create;

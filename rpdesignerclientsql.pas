@@ -1779,10 +1779,7 @@ begin
       LBody.AddPair('aiTier', ARequest.AITier)
     else
       LBody.AddPair('aiTier', 'Standard');
-    if SameText(Trim(ARequest.AIMode), 'Reasoning') then
-      LBody.AddPair('mode', 'Reasoning')
-    else
-      LBody.AddPair('mode', 'Fast');
+    RpAddAIModePairs(LBody, ARequest.AITier, ARequest.AIMode);
     if ARequest.AgentSecret <> '' then
       LBody.AddPair('agentSecret', ARequest.AgentSecret);
     if ARequest.AgentAiId <> 0 then

@@ -417,7 +417,19 @@ begin
   finally
     LIni.Free;
   end;
-  TRpAuthManager.Instance.SetSchemaAI('Precision', 'Fast', 0);
+  TRpAuthManager.Instance.SetSchemaAI('LocalAgent', 'Fast;42=high,43=low', 42);
+  TRpAuthManager.Instance.GetSchemaAI(LTier, LMode, LAgentAiId);
+  Check((LMode = 'Fast;42=high,43=low') and (LAgentAiId = 42),
+    'the reasoning levels of the Agents are kept: ' + LMode);
+  LIni := TIniFile.Create(LFileName);
+  try
+    Check((LIni.ReadString('SchemaAI', 'Mode', '') = 'Fast') and
+      (LIni.ReadString('SchemaAI', 'ReasoningEfforts', '') = '42=high,43=low'),
+      'the keys of the C# designer: Mode, ReasoningEfforts');
+  finally
+    LIni.Free;
+  end;
+  TRpAuthManager.Instance.SetSchemaAI('Precision', 'Fast;', 0);
 end;
 
 // 2 and 3. The generation and the subschema

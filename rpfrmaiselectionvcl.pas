@@ -17,7 +17,7 @@ interface
 uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
   Dialogs, StdCtrls, ExtCtrls, ComCtrls, CommCtrl, System.JSON,
-  rpauthmanager, rpchatmodernstyle, rpmdconsts;
+  rpauthmanager, rpchatmodernstyle, rpmdconsts, rpreportdesignercontracts;
 
   const
     CRpStartupNetworkDelayMs = 0;
@@ -42,6 +42,9 @@ type
     AgentSecret: string;
     DisplayName: string;
     IsOnline: Boolean;
+    // The reasoning levels of its model, separated by commas, and its own one
+    Levels: string;
+    DefaultLevel: string;
   end;
 
   // Shared by the frame and the threads that load the agents: cancelled
@@ -80,6 +83,9 @@ type
     FGaugeValue: Double; // 0.0 to 1.0
     FSpinnerAngle: Integer;
     FAgentEndpoints: array of TAgentEndpointInfo;
+    // What ComboAIMode offers and what is chosen, by its position
+    FReasoning: TRpAIReasoning;
+    FFillingModes: Boolean;
     FProgressTokens: TStringList;
     FOnStopRequest: TNotifyEvent;
     FOnProviderChange: TNotifyEvent;
@@ -111,6 +117,9 @@ type
     procedure ApplyModernStyling;
     function GetAITier: string;
     function GetAIMode: string;
+    function GetAIModeChoice: string;
+    procedure FillModes;
+    procedure KeepMode;
     function GetAgentSecret: string;
     function GetAgentAiId: Int64;
     procedure UpdateGaugeDisplay;
@@ -123,7 +132,10 @@ type
     procedure RefreshStatusInBackground(ADelayBeforeRequestMs: Cardinal = 0);
     procedure RefreshState;
     procedure UpdateFromUserProfile(AProfile: TJSONObject);
-    procedure AddAgentEndpoint(AId: Int64; const ASecret, AName: string; AOnline: Boolean);
+    procedure AddAgentEndpoint(AId: Int64; const ASecret, AName: string; AOnline: Boolean); overload;
+    // An agent of TRpDatabaseHttp.GetUserAgents: ignored when it is not online
+    // (only the online agents can answer)
+    procedure AddAgentEndpoint(const AName, AValue: string); overload;
     procedure ClearAgentEndpoints;
     procedure RestoreProviderSelection(const AAITier: string; AAgentAiId: Int64);
     // For a host that does not load the agents itself: the online agents of
@@ -133,7 +145,8 @@ type
     // Without a session there are no agents: chosen at once
     procedure LoadUserAgents; overload;
     procedure LoadUserAgents(const AAITier: string; AAgentAiId: Int64); overload;
-    // Chooses the mode by its value (AIMode): 'Reasoning', anything else Fast
+    // Chooses the mode of the cloud ('Reasoning', anything else Fast) and, in
+    // an AIModeChoice, the levels of the models of the Agents
     procedure SelectAIMode(const AAIMode: string);
     function AgentEndpointCount: Integer;
     procedure SetInferenceProgress(AActive: Boolean);
@@ -148,7 +161,10 @@ type
     property OnProviderChange: TNotifyEvent read FOnProviderChange write FOnProviderChange;
     // Properties for the HTTP driver
     property AITier: string read GetAITier;
+    // With an Agent, with its reasoning level: 'Reasoning;high' (RpAIModeName)
     property AIMode: string read GetAIMode;
+    // What a screen keeps for the next time (SelectAIMode)
+    property AIModeChoice: string read GetAIModeChoice;
     property AgentSecret: string read GetAgentSecret;
     property AgentAiId: Int64 read GetAgentAiId;
   end;
@@ -200,20 +216,16 @@ begin
   FSpinnerAngle := 270;
   FShowGauge := True;
   FProgressTokens := TStringList.Create;
+  FReasoning := TRpAIReasoning.Create;
   Height := PreferredHeight;
   ComboAIProvider.Align := alTop;
   ComboAIMode.Align := alTop;
-  // The tier and the mode go by position (GetAITier, GetAIMode): the texts
-  // are the user's language
+  // The tier goes by position (GetAITier): the texts are the user's language
   ComboAIProvider.Items[0] := TranslateStr(1518, 'Standard');
   ComboAIProvider.Items[1] := TranslateStr(1519, 'Precision');
-  ComboAIMode.Items[0] := TranslateStr(1520, 'Fast');
-  ComboAIMode.Items[1] := TranslateStr(1521, 'Reasoning');
   BStopInference.Caption := TranslateStr(1522, 'Stop');
   ComboAIProvider.ItemIndex := 0; // Standard
-  // Reasoning by default: with Fast the AI laid out the columns it added
-  // over the next ones (the samples of the welcome window, 07-11-2026)
-  ComboAIMode.ItemIndex := 1;
+  FillModes;
   SpinnerTimer.Enabled := False;
   ApplyModernStyling;
   UpdateGaugeVisibility;
@@ -229,6 +241,7 @@ begin
     FAgentsGuard.Invalidate;
   ClearProgressTokens;
   FProgressTokens.Free;
+  FReasoning.Free;
   inherited Destroy;
 end;
 
@@ -738,11 +751,45 @@ end;
 
 procedure TFRpAISelectionVCL.ComboAIModeChange(Sender: TObject);
 begin
-  // Mode changed: Fast or Reasoning
+  KeepMode;
+end;
+
+// The line of the list is what is chosen
+procedure TFRpAISelectionVCL.KeepMode;
+begin
+  if (not FFillingModes) and (ComboAIMode.ItemIndex >= 0) and
+    (ComboAIMode.ItemIndex <> FReasoning.ItemIndex) then
+    FReasoning.Choose(ComboAIMode.ItemIndex);
+end;
+
+// Fast and Reasoning, or the reasoning levels of the model of the Agent
+procedure TFRpAISelectionVCL.FillModes;
+var
+  LIdx: Integer;
+begin
+  LIdx := ComboAIProvider.ItemIndex - 2;
+  // No provider while the list of agents changes: it is restored later
+  if (ComboAIProvider.ItemIndex < 0) or (LIdx >= Length(FAgentEndpoints)) then
+    Exit;
+  if LIdx < 0 then
+    FReasoning.SelectCloud
+  else
+    FReasoning.SelectAgent(FAgentEndpoints[LIdx].Id, FAgentEndpoints[LIdx].Levels,
+      FAgentEndpoints[LIdx].DefaultLevel);
+  FFillingModes := True;
+  try
+    FReasoning.FillNames(ComboAIMode.Items);
+    ComboAIMode.ItemIndex := FReasoning.ItemIndex;
+  finally
+    FFillingModes := False;
+  end;
 end;
 
 procedure TFRpAISelectionVCL.ComboAIProviderChange(Sender: TObject);
 begin
+  KeepMode;
+  FillModes;
+  UpdateDropDownWidths;
   UpdateGaugeVisibility;
   LayoutGaugeControls;
   if Assigned(FOnProviderChange) then
@@ -756,27 +803,29 @@ begin
 end;
 
 procedure TFRpAISelectionVCL.UpdateDropDownWidths;
-var
-  I: Integer;
-  LTextWidth: Integer;
-  LMaxWidth: Integer;
-begin
-  if not ComboAIProvider.HandleAllocated then
-    Exit;
 
-  LMaxWidth := ComboAIProvider.Width;
-  ComboAIProvider.Canvas.Font.Assign(ComboAIProvider.Font);
-  for I := 0 to ComboAIProvider.Items.Count - 1 do
+  procedure UpdateWidth(ACombo: TComboBox);
+  var
+    I: Integer;
+    LTextWidth: Integer;
+    LMaxWidth: Integer;
   begin
-    LTextWidth := ComboAIProvider.Canvas.TextWidth(ComboAIProvider.Items[I]) + 32;
-    if LTextWidth > LMaxWidth then
-      LMaxWidth := LTextWidth;
+    if not ACombo.HandleAllocated then
+      Exit;
+    LMaxWidth := ACombo.Width;
+    ACombo.Canvas.Font.Assign(ACombo.Font);
+    for I := 0 to ACombo.Items.Count - 1 do
+    begin
+      LTextWidth := ACombo.Canvas.TextWidth(ACombo.Items[I]) + 32;
+      if LTextWidth > LMaxWidth then
+        LMaxWidth := LTextWidth;
+    end;
+    SendMessage(ACombo.Handle, CB_SETDROPPEDWIDTH, LMaxWidth, 0);
   end;
 
-  SendMessage(ComboAIProvider.Handle, CB_SETDROPPEDWIDTH, LMaxWidth, 0);
-
-  if ComboAIMode.HandleAllocated then
-    SendMessage(ComboAIMode.Handle, CB_SETDROPPEDWIDTH, ComboAIMode.Width, 0);
+begin
+  UpdateWidth(ComboAIProvider);
+  UpdateWidth(ComboAIMode);
 end;
 
 function TFRpAISelectionVCL.GetAITier: string;
@@ -791,10 +840,14 @@ end;
 
 function TFRpAISelectionVCL.GetAIMode: string;
 begin
-  if ComboAIMode.ItemIndex = 1 then
-    Result := 'Reasoning'
-  else
-    Result := 'Fast';
+  KeepMode;
+  Result := FReasoning.AIMode;
+end;
+
+function TFRpAISelectionVCL.GetAIModeChoice: string;
+begin
+  KeepMode;
+  Result := FReasoning.Choice;
 end;
 
 function TFRpAISelectionVCL.GetAgentSecret: string;
@@ -829,6 +882,29 @@ begin
   FAgentEndpoints[LLen].IsOnline := AOnline;
   ComboAIProvider.Items.Add(AName);
   UpdateDropDownWidths;
+end;
+
+procedure TFRpAISelectionVCL.AddAgentEndpoint(const AName, AValue: string);
+var
+  LLast: Integer;
+  LParts: TStringList;
+begin
+  LParts := TStringList.Create;
+  try
+    LParts.Delimiter := '|';
+    LParts.StrictDelimiter := True;
+    LParts.DelimitedText := AValue;
+    if (LParts.Count < 3) or (LParts[2] <> '1') then
+      Exit;
+    AddAgentEndpoint(StrToInt64Def(LParts[0], 0), LParts[1], AName, True);
+    LLast := High(FAgentEndpoints);
+    if LParts.Count > 3 then
+      FAgentEndpoints[LLast].Levels := LParts[3];
+    if LParts.Count > 4 then
+      FAgentEndpoints[LLast].DefaultLevel := LParts[4];
+  finally
+    LParts.Free;
+  end;
 end;
 
 procedure TFRpAISelectionVCL.ClearAgentEndpoints;
@@ -942,7 +1018,6 @@ procedure TFRpAISelectionVCL.ApplyUserAgents(AAgents: TStrings;
 var
   I: Integer;
   LAgentAiId: Int64;
-  LParts: TStringList;
   LTier: string;
 begin
   // A newer load is on its way
@@ -960,31 +1035,16 @@ begin
     LAgentAiId := FAgentsAgentAiId;
   end;
   ClearAgentEndpoints;
-  LParts := TStringList.Create;
-  try
-    LParts.Delimiter := '|';
-    LParts.StrictDelimiter := True;
-    // 'Name=id|secret|online': only the online agents can answer
-    for I := 0 to AAgents.Count - 1 do
-    begin
-      LParts.DelimitedText := AAgents.ValueFromIndex[I];
-      if (LParts.Count >= 3) and (LParts[2] = '1') then
-        AddAgentEndpoint(StrToInt64Def(LParts[0], 0), LParts[1],
-          AAgents.Names[I], True);
-    end;
-  finally
-    LParts.Free;
-  end;
+  for I := 0 to AAgents.Count - 1 do
+    AddAgentEndpoint(AAgents.Names[I], AAgents.ValueFromIndex[I]);
   RestoreProviderSelection(LTier, LAgentAiId);
 end;
 
 procedure TFRpAISelectionVCL.SelectAIMode(const AAIMode: string);
 begin
-  if SameText(AAIMode, 'Reasoning') then
-    ComboAIMode.ItemIndex := 1
-  else
-    ComboAIMode.ItemIndex := 0;
-  ComboAIModeChange(ComboAIMode);
+  KeepMode;
+  FReasoning.Choice := AAIMode;
+  FillModes;
 end;
 
 procedure TFRpAISelectionVCL.SetInferenceProgress(AActive: Boolean);

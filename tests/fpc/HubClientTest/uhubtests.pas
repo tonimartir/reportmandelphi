@@ -256,8 +256,8 @@ begin
         '"isOnline":false,"agentName":"pc1"},' +
         '{"displayName":"HR - Staff","name":"Staff","hubDatabaseId":80,"hubSchemaId":9,' +
         '"isOnline":true,"agentName":null}],' +
-        '"aiEndpoints":[{"id":3,"name":"Local","agentName":"pc1","agentSecret":"s3","isOnline":true},' +
-        '{"id":4,"name":"Cloud","agentName":"srv","agentSecret":"s4","isOnline":false}]}')
+        '"aiEndpoints":[{"id":3,"name":"Local","agentName":"pc1","agentSecret":"s3","isOnline":true,"reasoningEfforts":["low","high"],"defaultEffort":"high"},' +
+        '{"id":4,"name":"Cloud","agentName":"srv","agentSecret":"s4","isOnline":false,"reasoningEfforts":null,"defaultEffort":null}]}')
     else if P = '/api/agent/gettableschema' then
       SendJson(AResponse, 200, '{"columns":[{"name":"ID","type":"int"},{"name":"NAME","type":"varchar"}],' +
         '"sql":"' + JsonText(LBody, 'sql') + '"}')
@@ -1219,6 +1219,22 @@ begin
       LJson.Free;
     end;
 
+    // The reasoning level of the model of an Agent, behind the mode; the AI of
+    // the cloud never gets it
+    Check(Pos('reasoningEffort', GHub.LastBody) = 0, 'SuggestSql without a level');
+    LHttp.AITier := 'LocalAgent';
+    LHttp.SuggestSql('SELECT', 6, 'Reasoning;high').Free;
+    CheckContains('"mode":"Reasoning","reasoningEffort":"high"', GHub.LastBody, 'SuggestSql level');
+    LHttp.TranslateToSql('x', '', 'Fast;none', 'es').Free;
+    CheckContains('"mode":"Fast","reasoningEffort":"none"', GHub.LastBody, 'TranslateToSql level');
+    LHttp.ExplainSql('SELECT 1', 'Reasoning;low', 'ca').Free;
+    CheckContains('"mode":"Reasoning","reasoningEffort":"low"', GHub.LastBody, 'ExplainSql level');
+    LHttp.AITier := 'Precision';
+    LHttp.ExplainSql('SELECT 1', 'Reasoning;low', 'ca').Free;
+    CheckContains('"mode":"Reasoning"', GHub.LastBody, 'the cloud: the mode');
+    Check(Pos('reasoningEffort', GHub.LastBody) = 0, 'the cloud: no level');
+    LHttp.AITier := 'Standard';
+
     LRecorder.Progress.Clear;
     LJson := LHttp.TranslateToSql('clients with debt', '', 'Reasoning', 'es');
     try
@@ -1362,8 +1378,8 @@ begin
     CheckEquals('Sales - Main', LList[0], 'GetSchemas display name');
     CheckEquals('stock', LList[1], 'GetSchemas name when there is no display name');
     Check(LHttp.GetUserAgents(LList), 'GetUserAgents');
-    CheckEquals('Local (pc1)=3|s3|1', LList[0], 'GetUserAgents online');
-    CheckEquals('Cloud (srv)=4|s4|0', LList[1], 'GetUserAgents offline');
+    CheckEquals('Local (pc1)=3|s3|1|low,high|high', LList[0], 'GetUserAgents online');
+    CheckEquals('Cloud (srv)=4|s4|0||', LList[1], 'GetUserAgents offline');
     Check(TRpDatabaseHttp.GetHubDatabases('test-key', LList), 'GetHubDatabases');
     CheckEquals('Sales - Main=77', LList[0], 'GetHubDatabases');
     // '<database> - <Agent>': the two schemas of a database of the same

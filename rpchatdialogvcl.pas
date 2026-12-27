@@ -2081,6 +2081,7 @@ begin
  begin
   Result.AgentSecret := FChat.GetAgentSecret;
   Result.AgentAiId := FChat.GetAgentAiId;
+  Result.ReasoningEffort := RpAIModeEffort(FChat.GetAIMode);
   Result.HasAgentAiId := Result.AgentAiId <> 0;
  end;
 end;
@@ -2123,6 +2124,7 @@ end;
       begin
        Result.AgentSecret := FChat.GetAgentSecret;
        Result.AgentAiId := FChat.GetAgentAiId;
+       Result.ReasoningEffort := RpAIModeEffort(FChat.GetAIMode);
        Result.HasAgentAiId := Result.AgentAiId <> 0;
       end;
      end;

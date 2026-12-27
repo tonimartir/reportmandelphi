@@ -274,6 +274,8 @@ type
     // Reasoning; AgentAiId: the agent with LocalAgent (0 otherwise). Without
     // the section, Precision and Fast. Written key by key: the rest of the
     // file stays
+    // AMode is the mode of the cloud and, behind a ';', the reasoning levels
+    // chosen for the models of the Agents (TRpAIReasoning.Choice)
     procedure GetSchemaAI(out ATier, AMode: string; out AAgentAiId: Int64);
     procedure SetSchemaAI(const ATier, AMode: string; AAgentAiId: Int64);
 
@@ -2377,6 +2379,7 @@ end;
 procedure TRpAuthManager.GetSchemaAI(out ATier, AMode: string;
   out AAgentAiId: Int64);
 var
+  LEfforts: string;
   LIni: TIniFile;
 begin
   FLock.Enter;
@@ -2385,6 +2388,9 @@ begin
     try
       ATier := NormalizeSchemaTier(LIni.ReadString(CSchemaAISection, 'Tier', 'Precision'));
       AMode := NormalizeSchemaMode(LIni.ReadString(CSchemaAISection, 'Mode', 'Fast'));
+      LEfforts := Trim(LIni.ReadString(CSchemaAISection, 'ReasoningEfforts', ''));
+      if LEfforts <> '' then
+        AMode := AMode + ';' + LEfforts;
       AAgentAiId := StrToInt64Def(LIni.ReadString(CSchemaAISection, 'AgentAiId', '0'), 0);
     finally
       LIni.Free;
@@ -2400,9 +2406,11 @@ procedure TRpAuthManager.SetSchemaAI(const ATier, AMode: string;
   AAgentAiId: Int64);
 var
   LIni: TIniFile;
+  LPos: Integer;
   LTier: string;
 begin
   LTier := NormalizeSchemaTier(ATier);
+  LPos := Pos(';', AMode);
   if LTier <> 'LocalAgent' then
     AAgentAiId := 0;
   FLock.Enter;
@@ -2410,7 +2418,13 @@ begin
     LIni := TIniFile.Create(GetConfigFileName);
     try
       LIni.WriteString(CSchemaAISection, 'Tier', LTier);
-      LIni.WriteString(CSchemaAISection, 'Mode', NormalizeSchemaMode(AMode));
+      if LPos > 0 then
+      begin
+        LIni.WriteString(CSchemaAISection, 'Mode', NormalizeSchemaMode(Copy(AMode, 1, LPos - 1)));
+        LIni.WriteString(CSchemaAISection, 'ReasoningEfforts', Copy(AMode, LPos + 1, MaxInt));
+      end
+      else
+        LIni.WriteString(CSchemaAISection, 'Mode', NormalizeSchemaMode(AMode));
       LIni.WriteString(CSchemaAISection, 'AgentAiId', IntToStr(AAgentAiId));
       LIni.UpdateFile;
     finally

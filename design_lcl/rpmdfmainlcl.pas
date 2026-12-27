@@ -1933,6 +1933,7 @@ begin
     begin
       Result.AgentSecret := FChatFrame.GetAgentSecret;
       Result.AgentAiId := FChatFrame.GetAgentAiId;
+      Result.ReasoningEffort := RpAIModeEffort(FChatFrame.GetAIMode);
       Result.HasAgentAiId := Result.AgentAiId <> 0;
     end;
   except
@@ -1979,6 +1980,7 @@ begin
           begin
             Result.AgentSecret := FChatFrame.GetAgentSecret;
             Result.AgentAiId := FChatFrame.GetAgentAiId;
+            Result.ReasoningEffort := RpAIModeEffort(FChatFrame.GetAIMode);
             Result.HasAgentAiId := Result.AgentAiId <> 0;
           end;
         end;
