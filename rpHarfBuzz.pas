@@ -18,7 +18,8 @@ Uses SysUtils{$IFNDEF VER230}{$IFNDEF FPC}, AnsiStrings{$ENDIF}{$ENDIF},
   Windows,
 {$ENDIF}
 {$ENDIF}
-  rpfreetype2;
+  // After Windows, whose TCriticalSection in FPC is another one
+  SyncObjs, rpfreetype2;
 
 Const
 {$IFDEF MSWINDOWS}
@@ -567,6 +568,9 @@ function RpHBVariableInstance(AData: PByte; ASize: Cardinal; AFaceIndex: Cardina
 
 implementation
 
+var
+  loadlock: TCriticalSection;
+
 Procedure THBBuffer.Destroy;
 Begin
    hb_buffer_destroy(Self);
@@ -863,7 +867,7 @@ begin
   end;
 end;
 
-procedure InitHarfBuzz;
+procedure LoadHarfBuzz;
 var
   ProcName: string;
 
@@ -1330,5 +1334,22 @@ begin
     hb_blob_destroy(blob);
   end;
 end;
+
+// One thread loads the library and the others wait for it: see CheckFreeTypeLoaded
+procedure InitHarfBuzz;
+begin
+  loadlock.Enter;
+  try
+    LoadHarfBuzz;
+  finally
+    loadlock.Leave;
+  end;
+end;
+
+initialization
+  loadlock := TCriticalSection.Create;
+
+finalization
+  loadlock.Free;
 
 End.

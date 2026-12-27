@@ -100,7 +100,6 @@ type
   currentname:String;
   currentstyle:integer;
   currentfont:TRpLogFont;
-  crit:TCriticalSection;
   procedure InitLibrary;
   procedure SelectFont(pdffont:TRpPDFFOnt;content: string;ignoreFamily: boolean);
   procedure SelectFontPorNombre(pdffont:TRpPDFFOnt);
@@ -154,6 +153,11 @@ type
 var
   // El diccionario global (una sola instancia)
   GlobalFontCache: TRpLogFontCache;
+  // The lock of everything the providers share: the FreeType library, the list of fonts and
+  // each TRpLogFont with its FreeType face and its HarfBuzz font. There is a provider per
+  // report, so a lock of the provider protects none of it (26-12-2026): in a server two
+  // reports at once shaped with the same HarfBuzz font, each with its size, and the result
+  // was an access violation or a PDF with the letters on top of each other.
   critSection:TCriticalSection;
 
 
@@ -169,6 +173,7 @@ var
   fontpaths:TStringList;
   fontfiles:TStringList;
   ftlibrary:FT_Library;
+  ftlibraryready:boolean=false;
   initialized:boolean;
   defaultfont:TRpLogFont;
   defaultfontb:TRpLogFont;
@@ -975,8 +980,14 @@ function TRpFTInfoProvider.TextExtent(
   RightToLeft: Boolean
 ): TRpLineInfoArray;
 begin
-  Result := TextExtentHtml(Text, Rect, adata, pdfFont, wordwrap, singleline, FontSize, IsHtml,
-    RightToLeft);
+  // From the choice of the fonts to their last glyph: they are shared (critSection)
+  critSection.Enter;
+  try
+    Result := TextExtentHtml(Text, Rect, adata, pdfFont, wordwrap, singleline, FontSize, IsHtml,
+      RightToLeft);
+  finally
+    critSection.Leave;
+  end;
 end;
 
 // The line metrics of a face, read from its file once and kept in its
@@ -1952,7 +1963,12 @@ var
  afilename2: AnsiString;
 begin
  CheckFreeTypeLoaded;
- CheckFreeType(FT_Init_FreeType(ftlibrary));
+ // One for the process, not one for every call
+ if not ftlibraryready then
+ begin
+  CheckFreeType(FT_Init_FreeType(ftlibrary));
+  ftlibraryready:=true;
+ end;
   if Assigned(fontlist) then
   exit;
 {$IFDEF USEFONTCONFIG}
@@ -2437,7 +2453,6 @@ constructor TRpFTInfoProvider.Create;
 begin
  currentname:='';
  currentstyle:=0;
- crit:=TCriticalSection.Create;
 end;
 
 
@@ -2468,8 +2483,6 @@ end;
 
 destructor TRpFTInfoProvider.Destroy;
 begin
- crit.free;
-
  inherited destroy;
 end;
 
@@ -2640,7 +2653,7 @@ var
  faltan:TArray<Integer>;
  cubre:TRpLogFont;
 begin
- crit.Enter;
+ critSection.Enter;
  try
   InitLibrary;
 {$IFDEF USEFONTCONFIG}
@@ -2681,7 +2694,7 @@ begin
    end;
   end;
  finally
-  crit.Leave;
+  critSection.Leave;
  end;
 end;
 
@@ -3202,12 +3215,12 @@ begin
    exit;
  end;
      SetLength(bytes, data.FontData.FontData.Size);
-     crit.Enter;
+     critSection.Enter;
      try
       data.FontData.Fontdata.Seek(0, soFromBeginning);
       data.fontdata.FontData.ReadBuffer(bytes[0],data.fontdata.FontData.Size);
      finally
-      crit.Leave;
+      critSection.Leave;
      end;
      GlyphsUsed:=TDictionary<Integer, TArray<Integer>>.Create;
      for glyphInfo in data.glyphsInfo.Values do
@@ -3251,7 +3264,7 @@ var
   cf: Double;
   dwAscent, dwDescent, dwLineGap: Integer;
 begin
- crit.Enter;
+ critSection.Enter;
  try
   InitLibrary;
   // See if data can be embedded
@@ -3343,7 +3356,7 @@ begin
   data.CFF:=currentfont.CFF;
   data.truetype:=currentfont.truetype;
  finally
-   crit.Leave;
+   critSection.Leave;
  end;
 end;
 
@@ -3351,11 +3364,11 @@ end;
 
 procedure TRpFTInfoProvider.FillFontData(pdffont:TRpPDFFont;data:TRpTTFontData;content: string);
 begin
- crit.Enter;
+ critSection.Enter;
  try
   InitLibrary;
  finally
-   crit.Leave;
+   critSection.Leave;
  end;
   // See if data can be embedded
  SelectFont(pdffont, content,false);
@@ -3382,6 +3395,9 @@ begin
  end
  else
  begin
+  // The glyph is loaded into the face, which is shared
+  critSection.Enter;
+  try
   cfont:=TRpLogFont(data.fdata);
   cfont.OpenFont;
   data.UnitsPerEM:=currentFont.ftface.units_per_EM;
@@ -3416,6 +3432,9 @@ begin
   end;
   data.loadedglyphs[aint]:=WideChar(index);
   data.loadedg[aint]:=true;
+  finally
+   critSection.Leave;
+  end;
  end;
 end;
 
@@ -3433,6 +3452,9 @@ begin
  end
  else
  begin
+  // The glyph is loaded into the face, which is shared
+  critSection.Enter;
+  try
   cfont:=TRpLogFont(data.fdata);
   cfont.OpenFont;
   if (0 = FT_Load_Glyph(cfont.ftface,glyph,FT_LOAD_NO_SCALE)) then
@@ -3452,6 +3474,9 @@ begin
    ginfo.Width := Result;
    ginfo.Char := charC;
    data.glyphsInfo.Add(glyph,ginfo);
+  end;
+  finally
+   critSection.Leave;
   end;
  end;
 end;
@@ -3474,6 +3499,8 @@ begin
  cfont:=TRpLogFont(data.fdata);
  if cfont.havekerning then
  begin
+  critSection.Enter;
+  try
   cfont.OpenFont;
   wl:=FT_Get_Char_Index(cfont.ftface,Cardinal(leftchar));
   if wl>0 then
@@ -3484,6 +3511,9 @@ begin
     CheckFreeType(FT_Get_Kerning(cfont.ftface,wl,wr,FT_KERNING_UNSCALED,akerning));
     result:=Round(cfont.widthmult*-akerning.x);
    end;
+  end;
+  finally
+   critSection.Leave;
   end;
  end;
 {$ENDIF}

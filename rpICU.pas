@@ -10,12 +10,13 @@ uses SysUtils,
 {$ELSE}
  dynlibs,
 {$ENDIF}
- Generics.Collections;
+ // After Windows, whose TCriticalSection in FPC is another one
+ SyncObjs, Generics.Collections;
 {$ELSE}
 {$IFDEF MSWINDOWS}
  Windows,
 {$ENDIF}
-Generics.Collections;
+SyncObjs, Generics.Collections;
 {$ENDIF}
 
 
@@ -254,6 +255,9 @@ function FillPossibleWordBreaksString(const RunText: UnicodeString): TDictionary
 function FillPossibleLineBreaksString(const RunText: UnicodeString):TDictionary<Integer,Integer>;
 
 implementation
+
+var
+  loadlock: TCriticalSection;
 
 
 constructor TICUBidi.Create(ParaCapacity: Integer);
@@ -691,7 +695,7 @@ begin
 end;
 
 
-procedure InitICU;
+procedure LoadICU;
 const
   ICU_MIN_VERSION = 60;
   ICU_MAX_VERSION = 90;
@@ -957,6 +961,21 @@ begin
     Result := '';
 end;
 
+// One thread loads the library and the others wait for it: see CheckFreeTypeLoaded
+procedure InitICU;
+begin
+  loadlock.Enter;
+  try
+    LoadICU;
+  finally
+    loadlock.Leave;
+  end;
+end;
+
 initialization
+  loadlock := TCriticalSection.Create;
+
+finalization
+  loadlock.Free;
 
 end.

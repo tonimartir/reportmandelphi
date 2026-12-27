@@ -28,7 +28,7 @@ uses
  // Libc,
 {$ENDIF}
 {$ENDIF}
- SysUtils,rptypes;
+ SysUtils,SyncObjs,rptypes;
 
 const
 {$IFDEF MSWINDOWS}
@@ -400,16 +400,27 @@ var
 
 implementation
 
+var
+ loadlock:TCriticalSection;
+
+// One thread loads the library and the others wait for it (26-12-2026): FreeTypeLib
+// has its value before the functions do, and a report that began meanwhile in another
+// thread of a server called a nil one.
 procedure CheckFreeTypeLoaded;
 begin
+ loadlock.Enter;
+ try
 {$IFDEF MSWINDOWS}
- if FreeTypeLib>HINSTANCE_ERROR then
-  exit;
+  if FreeTypeLib>HINSTANCE_ERROR then
+   exit;
 {$ELSE}
- if (FreeTypeLib<>0) then
-  exit;
+  if (FreeTypeLib<>0) then
+   exit;
 {$ENDIF}
- LoadFreeType;
+  LoadFreeType;
+ finally
+  loadlock.Leave;
+ end;
 end;
 
 procedure LoadFreeType;
@@ -497,6 +508,7 @@ begin
 end;
 
 initialization
+ loadlock:=TCriticalSection.Create;
 {$IFDEF MSWINDOWS}
  FreeTypeLib:=HINSTANCE_ERROR;
 {$ELSE}
@@ -508,4 +520,5 @@ FreeTypeLib:=0;
 {$ENDIF}
 finalization
  FreeFreeType;
+ loadlock.Free;
 end.
