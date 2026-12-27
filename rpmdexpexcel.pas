@@ -11,7 +11,7 @@ uses
 {$IFDEF USEVARIANTS}
   Variants,
 {$ENDIF}
-  db,StdCtrls, ComCtrls,rpmdconsts,comobj;
+  db,FMTBcd,StdCtrls, ComCtrls,rpmdconsts,comobj;
 
 type
   TFRpExpExcel = class(TForm)
@@ -114,6 +114,26 @@ begin
  canclose:=cancelar;
 end;
 
+// The text of a field for Excel, which takes the numbers with a decimal point. AsString writes
+// them with the separator of the process, and it was changed for the whole export: the rest of
+// the program wrote its numbers with a point meanwhile
+function ExcelText(afield:TField;const fs:TFormatSettings):string;
+begin
+ Result:=afield.AsString;
+ if afield.IsNull then
+  exit;
+ case afield.DataType of
+  ftFloat,ftCurrency,ftSingle:
+   Result:=FloatToStr(afield.AsFloat,fs);
+  ftExtended:
+   Result:=FloatToStr(afield.AsExtended,fs);
+  ftBCD:
+   Result:=CurrToStr(afield.AsCurrency,fs);
+  ftFMTBcd:
+   Result:=BcdToStr(afield.AsBCD,fs);
+ end;
+end;
+
 procedure TFRpExpExcel.AppIdle(Sender:TObject;var done:Boolean);
 var
  contador:integer;
@@ -123,22 +143,12 @@ var
  wb,sh:Variant;
  fila:integer;
  c,k:char;
- olddec:char;
+ fs:TFormatSettings;
 begin
-{$IFDEF DELPHIXE2UP}
- olddec:=FormatSettings.DecimalSeparator;
-{$ENDIF}
-{$IFNDEF DELPHIXE2UP}
- olddec:=DecimalSeparator;
-{$ENDIF}
+ fs:=FormatSettings;
+ fs.DecimalSeparator:='.';
  excel:=CreateOleObject('Excel.Application');
  try
-{$IFDEF DELPHIXE2UP}
-  FormatSettings.DecimalSeparator:='.';
-{$ENDIF}
-{$IFNDEF DELPHIXE2UP}
-  DecimalSeparator:='.';
-{$ENDIF}
   contador:=0;
   for c:='A' to 'Z' do
   begin
@@ -174,7 +184,7 @@ begin
     if (Origen.Fields[i].DataType in [ftString,ftWideString]) then
      sh.Cells[fila,columnas[i]]:=''''+Origen.fields[i].AsString
     else
-     sh.Cells[fila,columnas[i]]:=Origen.fields[i].AsString;
+     sh.Cells[fila,columnas[i]]:=ExcelText(Origen.fields[i],fs);
    end;
    Application.ProcessMessages;
    if cancelar then
@@ -202,12 +212,6 @@ begin
   end;
   wb.SaveAs(desti);
  finally
-{$IFDEF DELPHIXE2UP}
-  FormatSettings.DecimalSeparator:=olddec;
-{$ENDIF}
-{$IFNDEF DELPHIXE2UP}
-  DecimalSeparator:=olddec;
-{$ENDIF}
   cancelar:=true;
   Close;
   excel.Quit;

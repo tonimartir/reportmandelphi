@@ -363,6 +363,13 @@ implementation
 
 uses Math;
 
+var
+ // The numbers of a PDF have a point in any country. Read only after the initialization
+ // (27-12-2026): the functions that write them changed the decimal separator of the process
+ // and restored it, and with two reports at once the separator could stay as a point for
+ // the rest of the program, or a PDF could get a number with a comma from the other one
+ PDFNumberFormat:TFormatSettings;
+
 // The font data readers of the CFF fonts (below, with ShapedGlyphCode)
 function SfntDirectory(m:TMemoryStream;ADirectoryOffset,AFontIndex:integer):Int64; forward;
 function SfntIsCFF(m:TMemoryStream;ABase:Int64):boolean; forward;
@@ -1687,62 +1694,14 @@ end;
 
 
 function TRpPDFCanvas.UnitsToTextText(Value:double;FontSize:integer):string;
-var
-{$IFDEF DOTNETD}
- olddecimalseparator:String;
-{$ENDIF}
-{$IFNDEF DOTNETD}
- olddecimalseparator:char;
-{$ENDIF}
 begin
-{$IFDEF DELPHI2009UP}
- olddecimalseparator:=FormatSettings.DecimalSeparator;
-
- FormatSettings.DecimalSeparator:='.';
- try
-  Result:=FormatCurr('######0.00',(((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES)-FontSize);
- finally
-  FormatSettings.DecimalSeparator:=olddecimalseparator;
- end;
-{$ELSE}
- olddecimalseparator:=DecimalSeparator;
-
- DecimalSeparator:='.';
- try
-  Result:=FormatCurr('######0.00',(((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES)-FontSize);
- finally
-  DecimalSeparator:=olddecimalseparator;
- end;
-{$ENDIF}
+ Result:=FormatCurr('######0.00',(((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES)-FontSize,PDFNumberFormat);
 end;
 
 
 function NumberToText(Value:double):string;
-var
-{$IFDEF DOTNETD}
- olddecimalseparator:String;
-{$ENDIF}
-{$IFNDEF DOTNETD}
- olddecimalseparator:char;
-{$ENDIF}
 begin
-{$IFDEF DELPHI2009UP}
- olddecimalseparator:=FormatSettings.decimalseparator;
- FormatSettings.decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',Value);
- finally
-  FormatSettings.decimalseparator:=olddecimalseparator;
- end;
-{$ELSE}
- olddecimalseparator:=decimalseparator;
- decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',Value);
- finally
-  decimalseparator:=olddecimalseparator;
- end;
-{$ENDIF}
+ Result:=FormatCurr('######0.00',Value,PDFNumberFormat);
 end;
 
 
@@ -1752,59 +1711,13 @@ begin
 end;
 
 function TRpPDFCanvas.UnitsToTextX(Value:double):string;
-var
-{$IFDEF DOTNETD}
- olddecimalseparator:String;
-{$ENDIF}
-{$IFNDEF DOTNETD}
- olddecimalseparator:char;
-{$ENDIF}
 begin
-{$IFDEF DELPHI2009UP}
- olddecimalseparator:=FormatSettings.decimalseparator;
- FormatSettings.decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',(Value/FResolution)*CONS_PDFRES);
- finally
-  FormatSettings.decimalseparator:=olddecimalseparator;
- end;
-{$ELSE}
- olddecimalseparator:=decimalseparator;
- decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',(Value/FResolution)*CONS_PDFRES);
- finally
-  decimalseparator:=olddecimalseparator;
- end;
-{$ENDIF}
+ Result:=FormatCurr('######0.00',(Value/FResolution)*CONS_PDFRES,PDFNumberFormat);
 end;
 
 function TRpPDFCanvas.UnitsToTextY(Value:double):string;
-var
-{$IFDEF DOTNETD}
- olddecimalseparator:String;
-{$ENDIF}
-{$IFNDEF DOTNETD}
- olddecimalseparator:char;
-{$ENDIF}
 begin
-{$IFDEF DELPHI2009UP}
- olddecimalseparator:=FormatSettings.decimalseparator;
- FormatSettings.decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES);
- finally
-  FormatSettings.decimalseparator:=olddecimalseparator;
- end;
-{$ELSE}
- olddecimalseparator:=decimalseparator;
- decimalseparator:='.';
- try
-  Result:=FormatCurr('######0.00',((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES);
- finally
-  decimalseparator:=olddecimalseparator;
- end;
-{$ENDIF}
+ Result:=FormatCurr('######0.00',((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES,PDFNumberFormat);
 end;
 
 
@@ -1995,42 +1908,14 @@ function RGBToFloats(color:integer):string;
 var
  r,g,b:byte;
  acolor:LongWord;
-{$IFDEF DOTNETD}
- olddecimal:String;
-{$ENDIF}
-{$IFNDEF DOTNETD}
- olddecimal:char;
-{$ENDIF}
 begin
-{$IFDEF DELPHI2009UP}
- olddecimal:=FormatSettings.decimalseparator;
- try
-  FormatSettings.decimalseparator:='.';
-  acolor:=LongWord(color);
-  r:=byte(acolor);
-  Result:=FormatCurr('0.00',r/256);
-  g:=byte(acolor shr 8);
-  Result:=Result+' '+FormatCurr('0.00',g/256);
-  b:=byte(acolor shr 16);
-  Result:=Result+' '+FormatCurr('0.00',b/256);
- finally
-  FormatSettings.decimalseparator:=olddecimal;
- end;
-{$ELSE}
- olddecimal:=decimalseparator;
- try
-  decimalseparator:='.';
-  acolor:=LongWord(color);
-  r:=byte(acolor);
-  Result:=FormatCurr('0.00',r/256);
-  g:=byte(acolor shr 8);
-  Result:=Result+' '+FormatCurr('0.00',g/256);
-  b:=byte(acolor shr 16);
-  Result:=Result+' '+FormatCurr('0.00',b/256);
- finally
-  decimalseparator:=olddecimal;
- end;
-{$ENDIF}
+ acolor:=LongWord(color);
+ r:=byte(acolor);
+ Result:=FormatCurr('0.00',r/256,PDFNumberFormat);
+ g:=byte(acolor shr 8);
+ Result:=Result+' '+FormatCurr('0.00',g/256,PDFNumberFormat);
+ b:=byte(acolor shr 16);
+ Result:=Result+' '+FormatCurr('0.00',b/256,PDFNumberFormat);
 end;
 
 
@@ -6486,6 +6371,14 @@ begin
  FPageInfos.Clear;
 end;
 
+
+initialization
+{$IFDEF FPC}
+ PDFNumberFormat:=DefaultFormatSettings;
+{$ELSE}
+ PDFNumberFormat:=TFormatSettings.Create;
+{$ENDIF}
+ PDFNumberFormat.DecimalSeparator:='.';
 
 end.
 

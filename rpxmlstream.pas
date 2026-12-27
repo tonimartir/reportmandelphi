@@ -953,25 +953,16 @@ end;
 
 function RpStrToDouble(avalue:Ansistring):double;
 var
- olddec:char;
+ fs:TFormatSettings;
 begin
-{$IFDEF DELPHI2009UP}
- olddec:=FormatSettings.DecimalSeparator;
- try
-  FormatSettings.DecimalSeparator:='.';
-  Result:=StrToFloat(String(avalue));
- finally
-  FormatSettings.DecimalSeparator:=olddec;
- end;
+ // In a copy: the separator of the process is also the one of the other threads
+{$IFDEF FPC}
+ fs:=DefaultFormatSettings;
 {$ELSE}
- olddec:=DecimalSeparator;
- try
-  DecimalSeparator:='.';
-  Result:=StrToFloat(avalue);
- finally
-  DecimalSeparator:=olddec;
- end;
+ fs:=FormatSettings;
 {$ENDIF}
+ fs.DecimalSeparator:='.';
+ Result:=StrToFloat(String(avalue),fs);
 end;
 
 procedure WritePropertyD(propname:Ansistring;propvalue:double;stream:TStream);

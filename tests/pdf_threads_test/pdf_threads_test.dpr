@@ -9,8 +9,14 @@ program pdf_threads_test;
   changed the size of the font meanwhile. The libraries (FreeType, HarfBuzz, ICU)
   could also be used by a report while another one was still loading them.
 
+  The numbers of the PDF and of the XML were converted changing the decimal
+  separator of the process for a moment: with two reports at once it could stay as
+  a point, or a color could be written '0.00 0,00 0,00 RG'. The test sets a comma
+  in any system, the texts have numbers with it, and it has to be there at the end.
+
   1. Cold: the first reports of the process are printed at once.
   2. Warm: the same reports at once, several times.
+  3. The decimal separator of the process is still the comma.
 
   Every PDF has to be byte by byte the one printed alone, except its dates: an
   engine that only counts errors does not see the letters out of place.
@@ -40,7 +46,7 @@ uses
 {$ENDIF}
   SysUtils, Classes,
   rptypes, rpreport, rpsubreport, rpsection, rplabelitem, rpprintitem,
-  rppdfdriver;
+  rpparams, rpxmlstream, rppdfdriver;
 
 const
   Kinds = 6;
@@ -57,6 +63,8 @@ type
 
 var
   Failures: Integer = 0;
+  // A report with a number in a parameter, in XML
+  XmlReport: TMemoryStream;
 
 procedure Check(AOk: Boolean; const AName, ADetail: string);
 begin
@@ -100,9 +108,8 @@ begin
     LLabel.Type1Font := poEmbedded;
     LLabel.Transparent := True;
     case I mod 5 of
-      // With digits and without Format: its decimal separator is of the process, and
-      // the PDF writer changes it while it writes a number (rppdffile)
-      0: LLabel.Text := WideString(IntToStr(1234 * (I + 1)) + '.50  ' + IntToStr(98765 div (I + 1)) + '.43');
+      // With the decimal separator of the process, as an expression of a report
+      0: LLabel.Text := WideString(FormatFloat('0.00', 1234.5 * (I + 1)) + '  ' + FormatFloat('#,##0.00', 98765.43 / (I + 1)));
       1: LLabel.Text := 'The quick brown fox ' + WideString(IntToStr(AKind));
       2: begin
            LLabel.IsHtml := True;
@@ -110,9 +117,51 @@ begin
          end;
       // Arabic, Hebrew and Japanese
       3: LLabel.Text := WideString(#$0645#$0631#$062D#$0628#$0627) + ' ' + WideString(#$05E9#$05DC#$05D5#$05DD);
-      4: LLabel.Text := WideString(#$65E5#$672C#$8A9E) + ' 5597.48';
+      4: LLabel.Text := WideString(#$65E5#$672C#$8A9E) + WideString(FormatFloat(' 0.00', 5597.48));
     end;
     LSection.ReportComponents.Add.Component := LLabel;
+  end;
+end;
+
+const
+  XmlNumber: Double = 1234.5678;
+
+procedure WriteXml;
+var
+  LReport: TRpReport;
+begin
+  XmlReport := TMemoryStream.Create;
+  LReport := MakeReport(0);
+  try
+    with LReport.Params.Add('N') do
+    begin
+      ParamType := rpParamDouble;
+      Value := XmlNumber;
+    end;
+    WriteReportXML(LReport, XmlReport);
+  finally
+    LReport.Free;
+  end;
+end;
+
+procedure ReadXml;
+var
+  LReport: TRpReport;
+  LStream: TMemoryStream;
+  LRead: Double;
+begin
+  LStream := TMemoryStream.Create;
+  LReport := TRpReport.Create(nil);
+  try
+    LStream.SetSize(XmlReport.Size);
+    Move(XmlReport.Memory^, LStream.Memory^, XmlReport.Size);
+    ReadReportXML(LReport, LStream);
+    LRead := LReport.Params.ParamByName('N').Value;
+    if LRead <> XmlNumber then
+      raise Exception.Create('The number of the XML is read as ' + FloatToStr(LRead));
+  finally
+    LReport.Free;
+    LStream.Free;
   end;
 end;
 
@@ -173,6 +222,7 @@ begin
 {$ENDIF}
   for I := 0 to Count - 1 do
     try
+      ReadXml;
       Pdf[I] := PrintKind((First + I) mod Kinds);
     except
       on E: Exception do
@@ -239,15 +289,14 @@ var
 begin
   ThreadCount := StrToIntDef(ParamStr(1), 12);
   Rounds := StrToIntDef(ParamStr(2), 8);
-  // This test is about the fonts. The PDF writer changes the decimal separator of the
-  // process while it writes a number (rppdffile), so where it is a comma two reports at
-  // once can also write a color as '0.00 0,00 0,00 RG'. To remove when that is solved.
-  FormatSettings.DecimalSeparator := '.';
+  FormatSettings.DecimalSeparator := ',';
+  FormatSettings.ThousandSeparator := '.';
   try
 {$IFDEF MSWINDOWS}
     CoInitialize(nil);
 {$ENDIF}
-    // Nothing of the engine has been used yet: the first reports load the libraries
+    WriteXml;
+    // No font has been used yet: the first reports load the libraries
     RunThreads(1);
     for K := 0 to Kinds - 1 do
       Reference[K] := PrintKind(K);
@@ -260,6 +309,9 @@ begin
 
     RunThreads(Rounds);
     CompareThreads(Format('Warm: %d threads, %d reports each', [ThreadCount, Rounds]));
+
+    Check(FormatSettings.DecimalSeparator = ',', 'The decimal separator of the process is still the comma',
+      'it is ' + FormatSettings.DecimalSeparator);
   except
     on E: Exception do
       Check(False, 'The test', E.ClassName + ': ' + E.Message);
