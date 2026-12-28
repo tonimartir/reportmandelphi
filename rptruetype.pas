@@ -36,7 +36,7 @@ TTrueTypeFontSubSet = class
       WeHaveATwoByTwo = 128;
   private
     FPostScriptName: string;
-    FTables: TDictionary<string, TTableData>;
+    FTables: TObjectDictionary<string, TTableData>;
     FRFArray: TBytes;
     FLocaShortTable: Boolean;
     FLocaTable: TArray<Integer>;
@@ -73,6 +73,7 @@ TTrueTypeFontSubSet = class
     function ExtractFace(Offset: Integer): TBytes;
   public
     constructor Create(const FontName: string; const RFArray: TBytes; GlyphsUsed: TDictionary<Integer, TArray<Integer>>; DirectoryOffset: Cardinal);
+    destructor Destroy; override;
     function Execute: TBytes;
     property Subsetted: Boolean read FSubsetted;
   end;
@@ -154,6 +155,14 @@ begin
   FGlyphsInList := TList<Integer>.Create;
   FGlyphsInList.AddRange(GlyphsUsed.Keys);
   FDirectoryOffset := DirectoryOffset;
+end;
+
+// Not FGlyphsUsed: it is of the caller
+destructor TTrueTypeFontSubSet.Destroy;
+begin
+  FTables.Free;
+  FGlyphsInList.Free;
+  inherited Destroy;
 end;
 
 function TTrueTypeFontSubSet.Execute: TBytes;
@@ -284,7 +293,7 @@ var
   Offsets: TArray<Cardinal>;
   Found: Boolean;
 begin
-  FTables := TDictionary<string, TTableData>.Create;
+  FTables := TObjectDictionary<string, TTableData>.Create([doOwnsValues]);
 
   ID := ByteArrayToInt(FRFArray, FDirectoryOffset, 4);  // Usamos ByteArrayToInt con tres parámetros
   NIndex := FDirectoryOffset + 4;
@@ -375,7 +384,6 @@ procedure TTrueTypeFontSubSet.ReadLoca;
 var
   TData: TTableData;
   NIndex, Entries, K: Integer;
-  CachedLocaTables: TDictionary<string, TArray<Integer>>;
 begin
   TData := FTables['head'];
   if TData = nil then
@@ -384,42 +392,32 @@ begin
   NIndex := TData.Location + HeadLocaFormatOffset;
   FLocaShortTable := ByteArrayToUShort(FRFArray, NIndex, 2) = 0;  // Usamos ByteArrayToUShort con tres parámetros
 
-  // Cached Loca Tables
-  CachedLocaTables := TDictionary<string, TArray<Integer>>.Create;
+  TData := FTables['loca'];
+  if TData = nil then
+    raise Exception.Create('Table loca not found');
 
-  if CachedLocaTables.ContainsKey(FPostScriptName) then
-    FLocaTable := CachedLocaTables[FPostScriptName]
+  NIndex := TData.Location;
+  if FLocaShortTable then
+  begin
+    Entries := TData.Length div 2;
+    SetLength(FLocaTable, Entries);
+
+    for K := 0 to Entries - 1 do
+    begin
+      FLocaTable[K] := ByteArrayToUShort(FRFArray, NIndex, 2) * 2;  // Usamos ByteArrayToUShort con tres parámetros
+      Inc(NIndex, 2);
+    end;
+  end
   else
   begin
-    TData := FTables['loca'];
-    if TData = nil then
-      raise Exception.Create('Table loca not found');
+    Entries := TData.Length div 4;
+    SetLength(FLocaTable, Entries);
 
-    NIndex := TData.Location;
-    if FLocaShortTable then
+    for K := 0 to Entries - 1 do
     begin
-      Entries := TData.Length div 2;
-      SetLength(FLocaTable, Entries);
-
-      for K := 0 to Entries - 1 do
-      begin
-        FLocaTable[K] := ByteArrayToUShort(FRFArray, NIndex, 2) * 2;  // Usamos ByteArrayToUShort con tres parámetros
-        Inc(NIndex, 2);
-      end;
-    end
-    else
-    begin
-      Entries := TData.Length div 4;
-      SetLength(FLocaTable, Entries);
-
-      for K := 0 to Entries - 1 do
-      begin
-        FLocaTable[K] := ByteArrayToInt(FRFArray, NIndex, 4);  // Usamos ByteArrayToInt con tres parámetros
-        Inc(NIndex, 4);
-      end;
+      FLocaTable[K] := ByteArrayToInt(FRFArray, NIndex, 4);  // Usamos ByteArrayToInt con tres parámetros
+      Inc(NIndex, 4);
     end;
-
-    CachedLocaTables.Add(FPostScriptName, FLocaTable);
   end;
 end;
 
@@ -693,9 +691,8 @@ end;
 
 function TTrueTypeFontSubSet.GetPostcriptName(Offset: Integer): string;
 var
-  ID, NumTables, NIndex, Checksum, Location, Length, NameOffset, StringOffset, I: Integer;
+  ID, NumTables, NIndex, Location, NameTable, NameOffset, StringOffset, I: Integer;
   NameCount, PlatformId, NameId, Offset2, Len: Word;
-  TData: TTableData;
   ByteName: TBytes;
   Name, PostName: string;
 begin
@@ -712,30 +709,27 @@ begin
 
   Inc(Offset, 6); // Skip searchRange, entrySelector, rangeShift
 
-  TData := nil;
+  NameTable := -1;
 
   for I := 0 to NumTables - 1 do
   begin
+    // Tag, checksum, location and length
     Name := TEncoding.ANSI.GetString(FRFArray, Offset, 4);
-    Inc(Offset, 4);
-    Checksum := ByteArrayToInt(FRFArray, Offset, 4);  // Usamos ByteArrayToInt con tres parámetros
-    Inc(Offset, 4);
+    Inc(Offset, 8);
     Location := ByteArrayToInt(FRFArray, Offset, 4);  // Usamos ByteArrayToInt con tres parámetros
-    Inc(Offset, 4);
-    Length := ByteArrayToInt(FRFArray, Offset, 4);  // Usamos ByteArrayToInt con tres parámetros
-    Inc(Offset, 4);
+    Inc(Offset, 8);
 
     if Name = 'name' then
     begin
-      TData := TTableData.Create(Name, Location, Length, Checksum);
+      NameTable := Location;
       Break;
     end;
   end;
 
-  if TData = nil then
+  if NameTable < 0 then
     Exit('');
 
-  Offset := TData.Location;
+  Offset := NameTable;
   Inc(Offset, 2);
   NameCount := ByteArrayToUShort(FRFArray, Offset, 2); // Usamos ByteArrayToUShort con tres parámetros
   Inc(Offset, 2);
@@ -757,7 +751,7 @@ begin
     Offset2 := ByteArrayToUShort(FRFArray, Offset, 2); // Usamos ByteArrayToUShort con tres parámetros
     Inc(Offset, 2);
 
-    NameOffset := TData.Location + StringOffset + Offset2;
+    NameOffset := NameTable + StringOffset + Offset2;
     SetLength(ByteName, Len);
     Move(FRFArray[NameOffset], ByteName[0], Len);
 

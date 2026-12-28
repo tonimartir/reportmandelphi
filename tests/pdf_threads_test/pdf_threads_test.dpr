@@ -17,6 +17,8 @@ program pdf_threads_test;
   1. Cold: the first reports of the process are printed at once.
   2. Warm: the same reports at once, several times.
   3. The decimal separator of the process is still the comma.
+  4. Printing them again holds no more memory (28-12-2026): the subset of each
+     embedded font was never freed, with the whole font file.
 
   Every PDF has to be byte by byte the one printed alone, except its dates: an
   engine that only counts errors does not see the letters out of place.
@@ -213,6 +215,41 @@ begin
   end;
 end;
 
+// The memory the program holds now, in bytes
+function HeapUsed: Int64;
+{$IFDEF FPC}
+begin
+  Result := GetFPCHeapStatus.CurrHeapUsed;
+end;
+{$ELSE}
+var
+  LState: TMemoryManagerState;
+  I: Integer;
+begin
+  GetMemoryManagerState(LState);
+  Result := Int64(LState.TotalAllocatedMediumBlockSize) + Int64(LState.TotalAllocatedLargeBlockSize);
+  for I := Low(LState.SmallBlockTypeStates) to High(LState.SmallBlockTypeStates) do
+    Result := Result + Int64(LState.SmallBlockTypeStates[I].UseableBlockSize) *
+      Int64(LState.SmallBlockTypeStates[I].AllocatedBlockCount);
+end;
+{$ENDIF}
+
+// Every report has been printed before: the libraries and the shared fonts are loaded
+procedure TestNoLeak;
+const
+  LeakRounds = 5;
+var
+  I: Integer;
+  LMore: Int64;
+begin
+  LMore := HeapUsed;
+  for I := 0 to LeakRounds * Kinds - 1 do
+    PrintKind(I mod Kinds);
+  LMore := HeapUsed - LMore;
+  Check(LMore < 64 * 1024, Format('%d reports more hold no more memory', [LeakRounds * Kinds]),
+    Format('%d KB more, %d KB each', [LMore div 1024, LMore div 1024 div (LeakRounds * Kinds)]));
+end;
+
 procedure TPrintThread.Execute;
 var
   I: Integer;
@@ -312,6 +349,8 @@ begin
 
     Check(FormatSettings.DecimalSeparator = ',', 'The decimal separator of the process is still the comma',
       'it is ' + FormatSettings.DecimalSeparator);
+
+    TestNoLeak;
   except
     on E: Exception do
       Check(False, 'The test', E.ClassName + ': ' + E.Message);

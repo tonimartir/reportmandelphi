@@ -1824,25 +1824,33 @@ var
 begin
      SetLength(bytes, data.FontData.FontData.Size);
      data.fontdata.FontData.ReadBuffer(bytes[0],data.fontdata.FontData.Size);
+     // Neither of them was freed: the subset holds the whole font file, and it stayed in
+     // memory for each font of each PDF (28-12-2026)
+     subset:=nil;
      GlyphsUsed:=TDictionary<Integer, TArray<Integer>>.Create;
-     for glyphInfo in data.glyphsInfo.Values do
-     begin
-      intChar:=Integer(glyphInfo.Char);
-      glyph:=glyphInfo.Glyph;
-      if (not GlyphsUsed.ContainsKey(glyph)) then
+     try
+      for glyphInfo in data.glyphsInfo.Values do
       begin
-       SetLength(ints, 3);
-       ints[0]:=glyph;
-       ints[1]:=Round(glyphInfo.Width);
-       ints[2]:=intChar;
-       GlyphsUsed.Add(glyph,ints)
+       intChar:=Integer(glyphInfo.Char);
+       glyph:=glyphInfo.Glyph;
+       if (not GlyphsUsed.ContainsKey(glyph)) then
+       begin
+        SetLength(ints, 3);
+        ints[0]:=glyph;
+        ints[1]:=Round(glyphInfo.Width);
+        ints[2]:=intChar;
+        GlyphsUsed.Add(glyph,ints)
+       end;
       end;
+      // Creamos el subset de la fuente
+      subset := TTrueTypeFontSubSet.Create(data.PostcriptName, bytes,
+                 GlyphsUsed, data.FontData.DirectoryOffset);
+      bytes := subset.Execute();
+      data.FontProgramIsSubset:=subset.Subsetted;
+     finally
+      subset.Free;
+      GlyphsUsed.Free;
      end;
-     // Creamos el subset de la fuente
-     subset := TTrueTypeFontSubSet.Create(data.PostcriptName, bytes,
-                GlyphsUsed, data.FontData.DirectoryOffset);
-     bytes := subset.Execute();
-     data.FontProgramIsSubset:=subset.Subsetted;
      Result:=TMemoryStream.Create;
      Result.SetSize(Length(bytes));
      Result.Seek(0,soFromBeginning);

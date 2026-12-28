@@ -3266,27 +3266,35 @@ begin
      finally
       critSection.Leave;
      end;
+     // Neither of them was freed: the subset holds the whole font file, and it stayed in
+     // memory for each font of each PDF (28-12-2026)
+     subset:=nil;
      GlyphsUsed:=TDictionary<Integer, TArray<Integer>>.Create;
-     for glyphInfo in data.glyphsInfo.Values do
-     begin
-      intChar:=Integer(glyphInfo.Char);
-      glyph:=glyphInfo.Glyph;
-      if (not GlyphsUsed.ContainsKey(glyph)) then
+     try
+      for glyphInfo in data.glyphsInfo.Values do
       begin
-       SetLength(ints, 3);
-       ints[0]:=glyph;
-       ints[1]:=Round(glyphInfo.Width);
-       ints[2]:=intChar;
-       GlyphsUsed.Add(glyph,ints)
+       intChar:=Integer(glyphInfo.Char);
+       glyph:=glyphInfo.Glyph;
+       if (not GlyphsUsed.ContainsKey(glyph)) then
+       begin
+        SetLength(ints, 3);
+        ints[0]:=glyph;
+        ints[1]:=Round(glyphInfo.Width);
+        ints[2]:=intChar;
+        GlyphsUsed.Add(glyph,ints)
+       end;
       end;
-     end;
-     if (not data.type1 and not data.CFF) then
-     begin
-     // Create font subset in true type fonts
-          subset := TTrueTypeFontSubSet.Create(data.PostcriptName, bytes,
-                GlyphsUsed, data.FontData.DirectoryOffset);
-     bytes := subset.Execute();
-     data.FontProgramIsSubset:=subset.Subsetted;
+      if (not data.type1 and not data.CFF) then
+      begin
+       // Create font subset in true type fonts
+       subset := TTrueTypeFontSubSet.Create(data.PostcriptName, bytes,
+                  GlyphsUsed, data.FontData.DirectoryOffset);
+       bytes := subset.Execute();
+       data.FontProgramIsSubset:=subset.Subsetted;
+      end;
+     finally
+      subset.Free;
+      GlyphsUsed.Free;
      end;
      Result:=TMemoryStream.Create;
      Result.SetSize(Int64(Length(bytes)));
@@ -3295,10 +3303,18 @@ begin
      Result.Seek(0,soFromBeginning);
 end;
 
+// A copy: the PDF writer frees the stream it is given. It was the one of the font data, freed
+// again with it: an access violation with each embedded Type1 font (28-12-2026)
 function  TRpFTInfoProvider.GetFullFontStream(data: TRpTTFontData): TMemoryStream;
 begin
- Result:=data.FontData.Fontdata;
- Result.Position:=0;
+ Result:=TMemoryStream.Create;
+ try
+  Result.CopyFrom(data.FontData.Fontdata,0);
+  Result.Position:=0;
+ except
+  Result.Free;
+  raise;
+ end;
 end;
 
 
