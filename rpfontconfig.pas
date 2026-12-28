@@ -61,6 +61,7 @@ const
   FC_SCALABLE = 'scalable';
   FC_EMBEDDEDBITMAP = 'embeddedbitmap';
   FC_COLOR = 'color';
+  FC_FONTFORMAT = 'fontformat';
 
 const
   FC_MATCH_PATTERN = 0; // Tipo de objeto: Patrón (Familia)
@@ -96,8 +97,8 @@ type
     config: PFcConfig;
     p: PFcPattern;
     trim: FcBool;
-    out result: FcResult;
-    csp: Pointer // normalmente nil
+    csp: Pointer; // normalmente nil
+    out result: Integer // an int of C: FcResult takes one byte here
   ): PFcFontSet; cdecl;
   // Funciones de Adición (parámetros fijos)
   T_FcPatternAddString = function(p: PFcPattern; const pcObject: PChar; s: PChar): Boolean; cdecl;
@@ -110,6 +111,7 @@ type
   T_FcCharSetDestroy = procedure(cs: PFcCharSet); cdecl;
   T_FcCharSetAddChar = function(cs: PFcCharSet; uc: Cardinal): Boolean; cdecl;
   T_FcPatternAddCharSet = function(p: PFcPattern; const pszObject: PChar; cs: PFcCharSet): Boolean; cdecl;
+  T_FcFontSetDestroy = procedure(s: PFcFontSet); cdecl;
   T_FcPatternAddBool = function (pattern: PFcPattern;const pcobject: PChar; value: FcBool): Integer;
 
 var
@@ -135,8 +137,16 @@ var
   FcPatternAddCharSet: T_FcPatternAddCharSet;
   FcPatternAddBool: T_FcPatternAddBool;
   FcFontSort: T_FcFontSort;
+  FcFontSetDestroy: T_FcFontSetDestroy;
 
 procedure InitFontConfig;
+
+// The file and the face of the font that answers better to a pattern (after its substitutions)
+// among the ones a PDF can embed: TrueType and OpenType. False when there is none.
+function FcBestEmbeddableFont(Config: PFcConfig; Pattern: PFcPattern; out FileName: string; out FontIndex: Integer): Boolean;
+
+// A Type 1 font (.pfb, .t1), as it is or CID-keyed: it cannot be embedded with glyph numbers
+function FcIsType1(Font: PFcPattern): Boolean;
 
 function FcCreatePattern(const FamilyName: string; IsBold, IsItalic: Boolean; const UnicodeContent: WideString): PFcPattern;
 
@@ -196,6 +206,7 @@ begin
   ProcPtr := GetProc('FcPatternAddCharSet'); @FcPatternAddCharSet := ProcPtr;
   ProcPtr := GetProc('FcPatternAddBool'); @FcPatternAddBool := ProcPtr;
   ProcPtr := GetProc('FcFontSort'); @FcFontSort := ProcPtr;
+  ProcPtr := GetProc('FcFontSetDestroy'); @FcFontSetDestroy := ProcPtr;
 
   // 3. Verificar y Inicializar (usando ahora FcPatternCreate)
   if Assigned(FcInit) and Assigned(FcFontMatch) and Assigned(FcFini) and Assigned(FcPatternCreate) then
@@ -311,6 +322,61 @@ begin
   except
     FcPatternDestroy(Pattern);
     Result := nil;
+  end;
+end;
+
+function FcFontFormat(Font: PFcPattern): string;
+var
+  Value: PChar;
+begin
+  Result := '';
+  Value := nil;
+  FcPatternGetString(Font, PChar(FC_FONTFORMAT), 0, Value);
+  if Assigned(Value) then
+    Result := string(AnsiString(Value));
+end;
+
+function FcIsType1(Font: PFcPattern): Boolean;
+var
+  Format: string;
+begin
+  Format := FcFontFormat(Font);
+  Result := (Format = 'Type 1') or (Format = 'CID Type 1');
+end;
+
+function FcBestEmbeddableFont(Config: PFcConfig; Pattern: PFcPattern; out FileName: string; out FontIndex: Integer): Boolean;
+var
+  Fonts: PFcFontSet;
+  SortResult: Integer;
+  Format: string;
+  Value: PChar;
+  I: Integer;
+begin
+  Result := False;
+  FileName := '';
+  FontIndex := 0;
+  if not Assigned(FcFontSort) or not Assigned(FcFontSetDestroy) then
+    Exit;
+  Fonts := FcFontSort(Config, Pattern, FcFalse, nil, SortResult);
+  if not Assigned(Fonts) then
+    Exit;
+  try
+    for I := 0 to Fonts^.nfont - 1 do
+    begin
+      Format := FcFontFormat(Fonts^.fonts^[I]);
+      if (Format <> 'TrueType') and (Format <> 'CFF') then
+        Continue;
+      Value := nil;
+      FcPatternGetString(Fonts^.fonts^[I], PChar(FC_FILE), 0, Value);
+      if not Assigned(Value) then
+        Continue;
+      FileName := UTF8ToString(RawByteString(AnsiString(Value)));
+      FcPatternGetInteger(Fonts^.fonts^[I], PChar(FC_INDEX), 0, FontIndex);
+      Result := True;
+      Exit;
+    end;
+  finally
+    FcFontSetDestroy(Fonts);
   end;
 end;
 

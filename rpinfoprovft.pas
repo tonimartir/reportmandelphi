@@ -2569,6 +2569,8 @@ var
   MatchKind: Integer;
   familyname:string;
   FontIndex:integer;
+  otherfile:string;
+  otherindex:integer;
   question:string;
   known:TRpLogFont;
 begin
@@ -2655,6 +2657,17 @@ begin
        filename := UTF8ToString(RawByteString(string(FileNamePtr)));
        FontIndex:=0;
        FcPatternGetInteger(Match, PChar(FC_INDEX), 0, FontIndex);
+       // A Type 1 font does not go into a PDF: its text is written with the numbers of the
+       // glyphs, and only TrueType and OpenType fonts are embedded with them. The text came out
+       // with other letters, or blank. The next font that answers better (28-12-2026)
+       if FcIsType1(Match) then
+       begin
+        if FcBestEmbeddableFont(Config, Pattern, otherfile, otherindex) then
+        begin
+         filename:=otherfile;
+         FontIndex:=otherindex;
+        end;
+       end;
        currentfont:=GetOrAddLogFont(filename,FontIndex);
       // WriteToStdError('CurrentFont is: '+filename+chr(10));
        if not assigned(currentFont.data) then
