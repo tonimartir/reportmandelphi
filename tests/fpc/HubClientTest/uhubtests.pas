@@ -84,12 +84,15 @@ var
   GAppleReturnUrl: string = '';
   GAppleInstallId: string = '';
   GBrowserCalls: Integer = 0;
+  // The plan the status answers (AuthTests changes it and puts it back)
+  GTierId: Integer = 3;
+  GDailyMax: Integer = 1000;
 
 function ProfileJson(const ATierName: string): string;
 begin
   Result := '{"userId":7,"email":"ana@example.com","userName":"Ana ' + BS + 'u00d1",' +
-    '"profileImageUrl":"' + GHub.BaseURL + '/avatar.png","accountType":1,"tierId":3,' +
-    '"tierName":"' + ATierName + '","dailyMax":1000,"dailyConsumed":12,"freeInitial":100,' +
+    '"profileImageUrl":"' + GHub.BaseURL + '/avatar.png","accountType":1,"tierId":' + IntToStr(GTierId) + ',' +
+    '"tierName":"' + ATierName + '","dailyMax":' + IntToStr(GDailyMax) + ',"dailyConsumed":12,"freeInitial":100,' +
     '"freeRemaining":40,"serverDay":"2024-05-06T00:00:00Z","credits":5}';
 end;
 
@@ -537,6 +540,46 @@ end;
 
 { Tests }
 
+// Which schemas are too large for the AI in the cloud: only those of a guest
+// or a Free account (with a paid plan the cloud searches the tables each
+// request needs)
+procedure SchemaLimitTests(LAuth: TRpAuthManager);
+
+  procedure Plan(ATierId, ADailyMax: Integer);
+  begin
+    GTierId := ATierId;
+    GDailyMax := ADailyMax;
+    LAuth.CheckStatus;
+    CheckEquals(ATierId, LAuth.Profile.TierId, 'the plan of the account');
+  end;
+
+var
+  LTables, LColumns: Integer;
+begin
+  try
+    // The tier has limits (200 tables, 100 columns): they are not applied
+    Plan(3, 1000);
+    Check(not LAuth.SchemaExceedsTier(835, 405), 'a paid plan has no limit');
+    Check(not LAuth.GetSchemaLimits(LTables, LColumns), 'a paid plan gives no limits');
+    CheckEquals(0, LTables + LColumns, 'the limits of a paid plan');
+    Plan(3, 0);
+    Check(not LAuth.SchemaExceedsTier(835, 405), 'a paid plan without credits of the day has no limit');
+    Plan(1, 500);
+    Check(not LAuth.SchemaExceedsTier(835, 405), 'the paid plan of another product has no limit');
+    Plan(1, 0);
+    Check(LAuth.SchemaExceedsTier(11, 3), 'more tables than a free account can send');
+    Check(LAuth.SchemaExceedsTier(5, 21), 'more columns than a free account can send');
+    Check(not LAuth.SchemaExceedsTier(10, 20), 'a schema that fits a free account');
+    Check(LAuth.GetSchemaLimits(LTables, LColumns), 'a free account has limits');
+    CheckEquals(10, LTables, 'the tables of a free account');
+    CheckEquals(20, LColumns, 'the columns of a free account');
+    Plan(9, 0);
+    Check(not LAuth.SchemaExceedsTier(835, 405), 'a plan that is not in the list has no limit');
+  finally
+    Plan(3, 1000);
+  end;
+end;
+
 procedure AuthTests(AWatcher: TAuthWatcher);
 var
   LAuth: TRpAuthManager;
@@ -596,6 +639,7 @@ begin
   CheckContains('"isYearly":true', GHub.LastBody, 'GetCheckoutUrl body');
   CheckEquals('https://portal.example/', LAuth.GetPortalUrl, 'GetPortalUrl');
   CheckEquals(12, LAuth.GetCreditsConsumed, 'credits consumed (paid tier)');
+  SchemaLimitTests(LAuth);
 end;
 
 procedure TStatusThread.Execute;

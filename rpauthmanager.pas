@@ -259,13 +259,13 @@ type
     function GetCreditsConsumed: Int64;
     function GetCreditsMax: Int64;
     // A schema of ATables tables whose widest one has AWidestColumns columns
-    // is larger than the plan of the account allows with the AI in the cloud
-    // (the tier with the id of the profile; a limit <= 0 is no limit). False
-    // while the plan is not known
+    // is too large for a guest or a Free account with the AI in the cloud
+    // (GetSchemaLimits; a limit <= 0 is no limit)
     function SchemaExceedsTier(ATables, AWidestColumns: Integer): Boolean;
-    // The limits of the plan of the account with the AI in the cloud: tables
-    // and columns of the widest table (<= 0 is no limit). False while the
-    // plan is not known
+    // The limits of a guest or a Free account with the AI in the cloud:
+    // tables and columns of the widest table (<= 0 is no limit). False, with
+    // no limits, with a paid plan (of a large schema the cloud searches the
+    // tables each request needs) and while the plan is not known
     function GetSchemaLimits(out AMaxTables, AMaxColumnsPerTable: Integer): Boolean;
     // The AI of the local schema screens ("Analyze with AI" and "Generate
     // with AI"), the scope "schemas" of docs/generar-esquema-con-ia-plan.md
@@ -520,33 +520,29 @@ end;
 function TRpAuthManager.SchemaExceedsTier(ATables,
   AWidestColumns: Integer): Boolean;
 var
-  LTier: TRpTier;
-  LTierId: Int64;
+  LMaxTables, LMaxColumns: Integer;
 begin
-  Result := False;
-  LTierId := GetProfile.TierId;
-  for LTier in GetTiers do
-    if LTier.Id = LTierId then
-    begin
-      Result := ((LTier.MaxTables > 0) and (ATables > LTier.MaxTables)) or
-        ((LTier.MaxColumnsPerTable > 0) and
-        (AWidestColumns > LTier.MaxColumnsPerTable));
-      Exit;
-    end;
+  Result := GetSchemaLimits(LMaxTables, LMaxColumns) and
+    (((LMaxTables > 0) and (ATables > LMaxTables)) or
+    ((LMaxColumns > 0) and (AWidestColumns > LMaxColumns)));
 end;
 
 function TRpAuthManager.GetSchemaLimits(out AMaxTables,
   AMaxColumnsPerTable: Integer): Boolean;
 var
   LTier: TRpTier;
-  LTierId: Int64;
+  LProfile: TRpProfile;
 begin
   Result := False;
   AMaxTables := 0;
   AMaxColumnsPerTable := 0;
-  LTierId := GetProfile.TierId;
+  LProfile := GetProfile;
+  // The rule of the AI.Api: a plan over Free, or the credits of the day that
+  // the plan of another product gives
+  if (LProfile.TierId > 2) or (LProfile.DailyMax > 0) then
+    Exit;
   for LTier in GetTiers do
-    if LTier.Id = LTierId then
+    if LTier.Id = LProfile.TierId then
     begin
       AMaxTables := LTier.MaxTables;
       AMaxColumnsPerTable := LTier.MaxColumnsPerTable;
