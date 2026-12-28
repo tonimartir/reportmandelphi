@@ -170,6 +170,11 @@ var
   // paga una vez por script, no una por linea de texto. Guarda referencias a fichas de
   // fontlist, no es duenya de ellas.
   reservaporcobertura:TDictionary<string,TRpLogFont>;
+{$IFDEF USEFONTCONFIG}
+  // What fontconfig answered to each question (family, style and text). It keeps references to
+  // the fonts of GlobalFontCache, it does not own them. Under critSection, as them.
+  fontconfiganswers:TDictionary<string,TRpLogFont>;
+{$ENDIF}
   fontpaths:TStringList;
   fontfiles:TStringList;
   ftlibrary:FT_Library;
@@ -186,6 +191,12 @@ var
 
 const
  TTF_PRECISION=1000;
+{$IFDEF USEFONTCONFIG}
+ // The questions are as many as different texts: the answers start again when they are full, and
+ // the ones of very long texts are not kept
+ MAX_FONTCONFIG_ANSWERS=2000;
+ MAX_FONTCONFIG_TEXT=4096;
+{$ENDIF}
 
 
 function GetFontCacheKey(const FileName: string; FontIndex: Integer): string;
@@ -207,6 +218,11 @@ end;
 
 procedure FinalizeFontCache;
 begin
+{$IFDEF USEFONTCONFIG}
+  // Only references to the fonts of the cache: before them
+  fontconfiganswers.Free;
+  fontconfiganswers := nil;
+{$ENDIF}
   if Assigned(GlobalFontCache) then
   begin
     // Importante: El diccionario es responsable de liberar los objetos TRpLogFont
@@ -2553,6 +2569,8 @@ var
   MatchKind: Integer;
   familyname:string;
   FontIndex:integer;
+  question:string;
+  known:TRpLogFont;
 begin
   filename := '';
 
@@ -2573,6 +2591,22 @@ begin
   end;
   if (removeFamily) then
     familyName:='';
+
+  // The font of a text is asked for several times while it is measured and printed, always with
+  // the same few questions, and an answer costs a pass over all the installed fonts
+  question:='';
+  if (Length(unicodeContent)<=MAX_FONTCONFIG_TEXT) then
+  begin
+    question:=IntToStr(Ord(pdffont.Bold))+IntToStr(Ord(pdffont.Italic))+familyName+#10+unicodeContent;
+    if not Assigned(fontconfiganswers) then
+      fontconfiganswers:=TDictionary<string,TRpLogFont>.Create;
+    // Not into currentfont: it would be nil when there is no answer yet
+    if fontconfiganswers.TryGetValue(question,known) then
+    begin
+      currentfont:=known;
+      Exit;
+    end;
+  end;
 
 (*  WriteToStdError('Ask for font: '+familyName);
   if (pdffont.Bold) then
@@ -2610,7 +2644,7 @@ begin
     Match := FcFontMatch(Config, Pattern, Match);
 
     if Assigned(Match) then
-    begin
+    try
       // 5. Extraer el nombre del archivo de la fuente seleccionada
       // El nombre del archivo es la propiedad FC_FILE (índice 0)
       FcPatternGetString(Match, PChar(FC_FILE), 0, FileNamePtr);
@@ -2639,10 +2673,20 @@ begin
         // de esta ficha es el de esta cara.
         currentfont.data.FontIndex:=FontIndex;
        end;
+       if (Length(question)>0) then
+       begin
+        if (fontconfiganswers.Count>=MAX_FONTCONFIG_ANSWERS) then
+         fontconfiganswers.Clear;
+        fontconfiganswers.AddOrSetValue(question,currentfont);
+       end;
       end;
-   end;
+    finally
+      // The answer is a new pattern, and it is ours: without this a letter with HTML text left
+      // 665 KB in memory each time it was printed (28-12-2026)
+      FcPatternDestroy(Match);
+    end;
   finally
-    // 6. Limpiar: Liberar el patrón creado (el Match no se libera aquí)
+    // 6. Limpiar: Liberar el patrón de la pregunta
     FcPatternDestroy(Pattern);
   end;
 end;
