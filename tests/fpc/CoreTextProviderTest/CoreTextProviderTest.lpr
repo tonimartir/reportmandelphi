@@ -430,12 +430,12 @@ begin
   Check(marked = 3, 'Emoji and Chinese substituted (' + IntToStr(marked) + ' glyphs marked)');
   Check(ok, 'A marked face resolves to that face, even with the bold of the text');
   Check(embeddable, 'The substituted faces can be embedded (not PingFang, hvgl)');
-  // A blank paragraph keeps its height
+  // A blank paragraph keeps its height: it is a line without glyphs
   lines := Measure(ACt, 'Helvetica', False, 'A' + #13#10 + #13#10 + 'B', 20000, False, False, False, r);
-  Check(Length(lines) = 2, 'Two lines of text');
-  if Length(lines) = 2 then
-    Check(lines[1].TopPos - lines[0].TopPos = 2 * lines[0].Height,
-      Format('The blank line keeps its height (%d = 2 x %d)', [lines[1].TopPos - lines[0].TopPos, lines[0].Height]));
+  Check((Length(lines) = 3) and (Length(lines[1].Glyphs) = 0), 'Two lines of text and the blank one between them');
+  if Length(lines) = 3 then
+    Check(lines[2].TopPos - lines[0].TopPos = 2 * lines[0].Height,
+      Format('The blank line keeps its height (%d = 2 x %d)', [lines[2].TopPos - lines[0].TopPos, lines[0].Height]));
   // Latin ligatures
   lines := Measure(ACt, 'Hoefler Text', False, 'office', 20000, False, False, False, r);
   Check(GlyphCount(lines) < 6, 'Hoefler Text: "office" with the ffi ligature (' +

@@ -921,59 +921,55 @@ var
   face: TRpCTFace;
 begin
   face := ResolveFace(pdffont);
-  crit.Enter;
-  try
-    data.fontdata.FontData.Clear;
-    data.filename := face.FileName;
-    data.FontIndex := face.FaceIndex;
-    data.fontdata.DirectoryOffset := face.DirectoryOffset;
-    if face.FileName <> '' then
-      data.fontdata.FontData.LoadFromFile(face.FileName);
-    data.postcriptname := face.PostScriptName;
-    data.FamilyName := face.FamilyName;
-    data.FaceName := face.FamilyName;
-    data.StyleName := face.StyleName;
-    data.Ascent := face.Ascent;
-    data.Descent := face.Descent;
-    data.Height := face.Height;
-    data.Leading := face.Leading;
-    data.CapHeight := face.CapHeight;
-    data.Encoding := 'WinAnsiEncoding';
-    data.FontWeight := 0;
-    data.MaxWidth := face.MaxWidth;
-    data.AvgWidth := 0;
-    data.havekerning := face.HasKerning;
-    data.StemV := 0;
-    data.FontStretch := '/Normal';
-    data.FontBBox := face.BBox;
-    data.UnitsPerEM := face.UnitsPerEm;
-    data.fdata := face;
-    data.Flags := 32;
-    if face.FixedPitch then
-      data.Flags := data.Flags + 1;
-    if face.Italic then
-    begin
-      data.ItalicAngle := -15;
-      data.Flags := data.Flags + 64;
-    end
-    else
-      data.ItalicAngle := 0;
-    // The style that the family does not have (the PDF viewer simulates it)
+  // The face does not change and data belongs to the report: no lock
+  data.fontdata.FontData.Clear;
+  data.filename := face.FileName;
+  data.FontIndex := face.FaceIndex;
+  data.fontdata.DirectoryOffset := face.DirectoryOffset;
+  if face.FileName <> '' then
+    data.fontdata.FontData.LoadFromFile(face.FileName);
+  data.postcriptname := face.PostScriptName;
+  data.FamilyName := face.FamilyName;
+  data.FaceName := face.FamilyName;
+  data.StyleName := face.StyleName;
+  data.Ascent := face.Ascent;
+  data.Descent := face.Descent;
+  data.Height := face.Height;
+  data.Leading := face.Leading;
+  data.CapHeight := face.CapHeight;
+  data.Encoding := 'WinAnsiEncoding';
+  data.FontWeight := 0;
+  data.MaxWidth := face.MaxWidth;
+  data.AvgWidth := 0;
+  data.havekerning := face.HasKerning;
+  data.StemV := 0;
+  data.FontStretch := '/Normal';
+  data.FontBBox := face.BBox;
+  data.UnitsPerEM := face.UnitsPerEm;
+  data.fdata := face;
+  data.Flags := 32;
+  if face.FixedPitch then
+    data.Flags := data.Flags + 1;
+  if face.Italic then
+  begin
+    data.ItalicAngle := -15;
+    data.Flags := data.Flags + 64;
+  end
+  else
+    data.ItalicAngle := 0;
+  // The style that the family does not have (the PDF viewer simulates it)
+  if pdffont.Bold and not face.Bold then
+    data.postcriptname := data.postcriptname + ',Bold';
+  if pdffont.Italic and not face.Italic then
+  begin
     if pdffont.Bold and not face.Bold then
-      data.postcriptname := data.postcriptname + ',Bold';
-    if pdffont.Italic and not face.Italic then
-    begin
-      if pdffont.Bold and not face.Bold then
-        data.postcriptname := data.postcriptname + 'Italic'
-      else
-        data.postcriptname := data.postcriptname + ',Italic';
-    end;
-    data.Type1 := False;
-    data.CFF := face.CFF;
-    data.truetype := face.TrueType;
-  finally
-    crit.Leave;
+      data.postcriptname := data.postcriptname + 'Italic'
+    else
+      data.postcriptname := data.postcriptname + ',Italic';
   end;
+  data.Type1 := False;
+  data.CFF := face.CFF;
+  data.truetype := face.TrueType;
 end;
 
 function TRpCTInfoProvider.NFCNormalize(astring: WideString): WideString;
