@@ -10,7 +10,7 @@ uses SysUtils,Classes,HTTPApp,rpmdconsts,Inifiles,rpalias,System.NetEncoding,
 {$IFNDEF USEVARIANTS}
  Windows,FileCtrl,asptlb,
 {$ENDIF}
- rpmdshfolder,rptypes,rpreport,rppdfdriver,rpparams,rptextdriver,rpsvgdriver,
+ rpmdshfolder,rptypes,rpreport,rpbasereport,rppdfdriver,rpparams,rptextdriver,rpsvgdriver,
  rpcsvdriver,rpdatainfo,rpwebserverconfigadmin,rpwebdbxadmin,rpwebadminauth,
  rpwebadminpages,
 {$IFDEF USEVARIANTS}
@@ -218,6 +218,7 @@ type
    AForwardedFor,AReport,AParamsJson: string);
    procedure ClearLists;
    procedure LoadReport(pdfreport:TRpReport;aliasname,reportname:String);
+   procedure ReportProgress(Sender:TRpBaseReport;var docancel:boolean);
   public
    procedure WriteLog(aMessage:String);
    procedure ExecuteReport(Request: TWebRequest;Response:TWebResponse);
@@ -228,6 +229,11 @@ type
    destructor Destroy;override;
   end;
 
+var
+ // The client of the request that this thread answers has gone: its report
+ // stops, also with a query that runs. Only the server of its own
+ // (rpwebselfhosted) knows it; CGI and ISAPI leave it nil
+ RpWebClientGone:function:Boolean=nil;
 
 implementation
 
@@ -3916,6 +3922,12 @@ begin
     'attachment; filename="' + FTestingLastPdfFileName + '"');
 end;
 
+procedure TRpWebPageLoader.ReportProgress(Sender:TRpBaseReport;var docancel:boolean);
+begin
+ if Assigned(RpWebClientGone) then
+  docancel:=RpWebClientGone;
+end;
+
 procedure TRpWebPageLoader.ExecuteReport(Request: TWebRequest;Response:TWebResponse);
 var
  pdfreport:TRpReport;
@@ -3954,6 +3966,8 @@ begin
   reportname:=GetRequestParam(Request,'reportname');
   pdfreport:=CreateReport;
   try
+   if Assigned(RpWebClientGone) then
+    pdfreport.OnProgress:=ReportProgress;
    WriteLog('Loading report: '+aliasname+':'+reportname+' into memory');
    LoadReport(pdfreport,aliasname,reportname);
    WriteLog('Report Loaded');
@@ -4174,6 +4188,9 @@ begin
    pdfreport.Free;
   end;
  except
+  // Nobody waits for the answer
+  On E:ERpOperationAborted do
+   WriteLog(reportname+' stopped: the client closed the connection');
   On E:Exception do
   begin
    Response.Content:=GenerateError(E);

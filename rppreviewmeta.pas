@@ -360,6 +360,9 @@ begin
   exit;
  if not Assigned(FMetafile) then
   exit;
+ // Resized while the pages are calculated: it is drawn at the end
+ if FMetafile.InProgress then
+  exit;
  if (FPage<0) then
   FPage:=0;
  if ((Width=0) or (Height=0)) then
@@ -370,6 +373,9 @@ begin
   if (FPage>=FMetafile.CurrentPageCount) then
    FPage:=FMetafile.CurrentPageCount-1;
  end;
+ // Painted while the first page is being calculated
+ if (FPage<0) or (FMetafile.CurrentPageCount<1) then
+  exit;
  metapage:=FMetafile.Pages[FPage];
  pagerows:=1;pagecols:=1;
  intentirepcount:=1;

@@ -122,8 +122,10 @@ begin
  try
    rows.sorted:=true;
    columns.sorted:=true;
+   metafile.BeginDrawing;
    for i:=frompage to topage do
    begin
+    metafile.DrawingProgress(i+1);
     apage:=metafile.Pages[i];
     rows.clear;
     columns.clear;
@@ -174,6 +176,7 @@ begin
     WriteStringToStream(AnsiString(srow),stream);
    end;
  finally
+  metafile.EndDrawing;
   columns.free;
   rows.free;
  end;
@@ -239,8 +242,10 @@ begin
    if topage>metafile.CurrentPageCount-1 then
     topage:=metafile.CurrentPageCount-1;
   end;
+  metafile.BeginDrawing;
   for i:=frompage to topage do
   begin
+   metafile.DrawingProgress(i+1);
    apage:=metafile.Pages[i];
    for j:=0 to apage.ObjectCount-1 do
    begin
@@ -280,6 +285,7 @@ begin
   alist.SaveToStream(Stream);
 //  Stream.Write(originaltext[1],Length(originaltext)-2)
  finally
+  metafile.EndDrawing;
   alist.free;
  end;
  Result:=true;

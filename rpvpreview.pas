@@ -151,10 +151,26 @@ type
     printed:boolean;
     fpreviewcontrol:TRpPreviewMeta;
     cancelled:boolean;
+    // Over the bottom of the page while the report is calculated or drawn
+    PProgress:TPanel;
+    LProgress:TLabel;
+    FBusy:integer;
+    FPageShown:boolean;
+    FStoppedShown:boolean;
+    FCaption:string;
+    // What the opening of the report raised, for who called ShowPreview
+    FStartError:TObject;
     textchanged:boolean;
     oldbuttonwidth:integer;
     oldbuttonheight:integer;
     FTouchEnabled:boolean;
+    procedure CreateProgress;
+    procedure ShowProgress(const atext:widestring;canstop:boolean);
+    procedure StartReport;
+    procedure RestoreReport(areport:TRpReport);
+    procedure ReportStopped;
+    procedure RefreshReport;
+    procedure StopReport;
     procedure AppIdle(Sender:TObject;var done:boolean);
     procedure RepProgress(Sender:TObject;records,pagecount:integer;var docancel:boolean);
     procedure DisableControls(enablebar:boolean);
@@ -220,10 +236,26 @@ function ShowPreview(previewcontrol:TRpPreviewMeta;
 var
  dia:TFRpVPreview;
   OldIdleHandler : TIdleEvent;
+ report:TRpBaseReport;
+ delayed:boolean;
+ oldmilis:integer;
+ starterror:TObject;
+ conformance:TPDFConformanceType;
+ compressed:boolean;
  // dpiAwareContext:DPI_AWARENESS_CONTEXT;
  //dpiAware: DPI_AWARENESS;
 begin
  OldIdleHandler := Application.OnIdle;
+ oldmilis:=0;
+ delayed:=false;
+ report:=nil;
+ if previewcontrol is TRpPreviewControl then
+ begin
+  report:=TRpPreviewControl(previewcontrol).Report;
+  // Its data is opened when the window is on the screen: until then the metafile
+  // does not have the options of the report
+  delayed:=TRpPreviewControl(previewcontrol).Delayed;
+ end;
  if (IsWindows10orUpper) then
  begin
   // dpiAwareContext:=GetThreadDpiAwarenessContext;
@@ -241,13 +273,29 @@ begin
   begin
    previewcontrol.ShowPageMargins:=TRpPreviewControl(previewcontrol).Report.PreviewMargins;
   end;
+  if delayed then
+  begin
+   if report.PreviewWindow=spwMaximized then
+    dia.WindowState:=wsMaximized;
+  end
+  else
   if previewcontrol.metafile.PreviewWindow=spwMaximized then
     dia.WindowState:=wsMaximized;
   previewcontrol.OnWorkProgress:=dia.RepProgress;
   Application.OnIdle:=dia.AppIdle;
-  if (previewcontrol.Metafile.PDFConformance = PDF_A_3) then
+  if delayed then
   begin
-   if (previewControl.Metafile.PDFCompressed) then
+   conformance:=report.PDFConformance;
+   compressed:=report.PDFCompressed;
+  end
+  else
+  begin
+   conformance:=previewcontrol.Metafile.PDFConformance;
+   compressed:=previewcontrol.Metafile.PDFCompressed;
+  end;
+  if (conformance = PDF_A_3) then
+  begin
+   if (compressed) then
    begin
     dia.SaveDialog1.FilterIndex:=4;
    end
@@ -257,9 +305,18 @@ begin
    end;
   end;
 
-  dia.TouchEnabled := previewcontrol.metafile.TouchEnabled;
+  if delayed then
+   dia.TouchEnabled := report.TouchEnabled
+  else
+   dia.TouchEnabled := previewcontrol.metafile.TouchEnabled;
   dia.Height := ScaleDpi(dia.Height);
   dia.Width := ScaleDpi(dia.Width);
+  if Assigned(report) then
+  begin
+   oldmilis:=report.MilisProgres;
+   if oldmilis>WINDOW_PROGRESS then
+    report.MilisProgres:=WINDOW_PROGRESS;
+  end;
   dia.ShowModal();
   Result:=dia.printed;
  finally
@@ -267,8 +324,115 @@ begin
   previewcontrol.OnWorkProgress:=nil;
   previewcontrol.OnPageDrawn:=nil;
   previewcontrol.Parent:=nil;
+  if Assigned(report) then
+  begin
+   if oldmilis<>0 then
+    report.MilisProgres:=oldmilis;
+   report.metafile.OnWorkProgress:=nil;
+  end;
+  starterror:=dia.FStartError;
   dia.Free;
  end;
+ // The same error, in the same place, as when the data was opened before
+ if Assigned(starterror) then
+  Raise starterror;
+end;
+
+// The text of the progress and the stop button
+procedure TFRpVPreview.CreateProgress;
+begin
+ PProgress:=TPanel.Create(Self);
+ PProgress.Visible:=false;
+ PProgress.BevelOuter:=bvNone;
+ PProgress.ParentColor:=false;
+ PProgress.Color:=clInfoBk;
+ PProgress.Parent:=Self;
+ PProgress.Caption:='';
+ LProgress:=TLabel.Create(Self);
+ LProgress.Parent:=PProgress;
+ LProgress.ParentFont:=true;
+ LProgress.Font.Color:=clInfoText;
+ LProgress.ShowAccelChar:=false;
+ BCancel.Parent:=PProgress;
+ BCancel.Visible:=true;
+end;
+
+procedure TFRpVPreview.ShowProgress(const atext:widestring;canstop:boolean);
+var
+ margin:integer;
+begin
+ margin:=BCancel.Height div 5;
+ BCancel.Visible:=canstop;
+ BCancel.SetBounds(margin,margin,BCancel.Width,BCancel.Height);
+ LProgress.Caption:=atext;
+ if canstop then
+  LProgress.Left:=BCancel.Width+margin*4
+ else
+  LProgress.Left:=margin*2;
+ LProgress.Top:=(BCancel.Height+margin*2-LProgress.Height) div 2;
+ PProgress.SetBounds(0,ClientHeight-BCancel.Height-margin*2,ClientWidth,
+  BCancel.Height+margin*2);
+ if not PProgress.Visible then
+ begin
+  PProgress.Visible:=true;
+  PProgress.BringToFront;
+ end;
+end;
+
+// Opens the data of the report, once the window is on the screen
+procedure TFRpVPreview.StartReport;
+begin
+ if not (FPreviewControl is TRpPreviewControl) then
+  exit;
+ if not TRpPreviewControl(FPreviewControl).Delayed then
+  exit;
+ DisableControls(true);
+ try
+  TRpPreviewControl(FPreviewControl).StartReport;
+ finally
+  EnableControls;
+ end;
+end;
+
+// An export or a print that calculates the report again was stopped
+procedure TFRpVPreview.RestoreReport(areport:TRpReport);
+var
+ adone:boolean;
+begin
+ if (previewcontrol is TRpPreviewControl) and Assigned(areport) then
+  if not Assigned(TRpPreviewControl(previewcontrol).Report) then
+  begin
+   TRpPreviewControl(previewcontrol).Report:=areport;
+   AppIdle(Self,adone);
+  end;
+end;
+
+// The report is calculated again
+procedure TFRpVPreview.RefreshReport;
+begin
+ if FStoppedShown then
+ begin
+  FStoppedShown:=false;
+  Caption:=FCaption;
+ end;
+ DisableControls(true);
+ try
+  fpreviewcontrol.RefreshMetafile;
+ finally
+  EnableControls;
+ end;
+end;
+
+// It was stopped with pages on the screen: they stay, and the window says that
+// they are not the whole report
+procedure TFRpVPreview.ReportStopped;
+begin
+ if FStoppedShown then
+  exit;
+ FStoppedShown:=true;
+ FCaption:=Caption;
+ Caption:=FCaption+' - '+TranslateStr(2096,'Calculation stopped');
+ ShowProgress(TranslateStr(2096,'Calculation stopped'),false);
 end;
 
 
@@ -277,15 +441,35 @@ begin
  Application.OnIdle:=nil;
  done:=false;
  try
+  try
+   StartReport;
+  except
+   // Stopped before there is any page: the window closes and nothing is said.
+   // Any other error is for who called ShowPreview
+   FStartError:=TObject(AcquireExceptionObject);
+   if FStartError is ERpOperationAborted then
+    FreeAndNil(FStartError);
+   Close;
+   exit;
+  end;
   if Assigned(FPreviewControl) then
   begin
    if (FPreviewControl.Parent<>Self) then
    begin
      DisableControls(true);
      try
-      FPreviewControl.Parent:=self;
-     finally
-      EnableControls;
+      try
+       FPreviewControl.Parent:=self;
+       // The first page is calculated here, with the progress, and not in the
+       // timer of the control
+       FPreviewControl.RefreshPage;
+      finally
+       EnableControls;
+      end;
+     except
+      on E:ERpOperationAborted do
+       if not FPageShown then
+        Close;
      end;
    end;
   end;
@@ -372,7 +556,7 @@ begin
 
  Caption:=TranslateStr(215,Caption);
  SaveDialog1.Title:=TranslateStr(216,SaveDialog1.Title);
- ACancel.Caption:=TranslateStr(94,ACancel.Caption);
+ ACancel.Caption:=TranslateStr(2094,'Stop');
  ACancel.Hint:=TranslateStr(218,ACancel.Hint);
  APrint.Caption:=TranslateStr(52,APrint.Caption);
  APrint.Hint:=TranslateStr(53,APrint.Hint);
@@ -417,6 +601,7 @@ begin
 {$ENDIF}
 
  SaveDialog1.FilterIndex:=2;
+ CreateProgress;
 end;
 
 procedure TFRpVPreview.AFirstExecute(Sender: TObject);
@@ -434,7 +619,13 @@ begin
  if disable then
   DisableControls(true);
  try
-  PreviewControl.NextPage;
+  try
+   PreviewControl.NextPage;
+  except
+   // The last page that it has
+   on E:ERpOperationAborted do
+    PreviewControl.NextPage;
+  end;
  finally
   if disable then
    EnableControls;
@@ -450,7 +641,18 @@ procedure TFRpVPreview.ALastExecute(Sender: TObject);
 begin
  DisableControls(true);
  try
-  PreviewControl.LastPage;
+  try
+   PreviewControl.LastPage;
+  except
+   on E:ERpOperationAborted do
+   begin
+    // The last page that it has; an export or a print, that need the whole
+    // report, do not go on
+    PreviewControl.LastPage;
+    if Sender=Self then
+     Raise;
+   end;
+  end;
  finally
   EnableControls;
  end;
@@ -522,6 +724,7 @@ begin
   finally
   if (areport<>nil) then
     areport.Metafile.BlockPrinterSelection:=false;
+  RestoreReport(areport);
   end;
 end;
 
@@ -812,41 +1015,52 @@ begin
     end;
    finally
     EnableControls;
+    RestoreReport(areport);
    end;
  end;
 end;
 
 procedure TFRpVPreview.RepProgress(Sender:TObject;records,pagecount:integer;var docancel:boolean);
 begin
- BCancel.Caption:=SRpPage+':'+
-  FormatFloat('####,####',pagecount)+':'
-  +FormatFloat('####,####',records)+'-'+SRpCancel;
+ if (FBusy>0) and (not cancelled) and (Sender is TRpMetafileReport) then
+  ShowProgress(TRpMetafileReport(Sender).ProgressText,true);
 {$IFDEF MSWINDOWS}
- if ((GetAsyncKeyState(VK_ESCAPE) AND $8000)<>0) then
-  docancel:=true;
+ if Application.Active and ((GetAsyncKeyState(VK_ESCAPE) AND $8000)<>0) then
+  StopReport;
 {$ENDIF}
+ Application.ProcessMessages;
+ // The window was closed: a modal one closes when the calculation ends
+ if ModalResult<>mrNone then
+  StopReport;
  if cancelled then
   docancel:=true;
- Application.ProcessMessages;
+end;
+
+procedure TFRpVPreview.StopReport;
+begin
+ if cancelled or (FBusy<1) then
+  exit;
+ cancelled:=true;
+ // A query that can not be cut ends by itself
+ ACancel.Enabled:=false;
+ LProgress.Caption:=TranslateStr(2095,'Stopping...');
 end;
 
 procedure TFRpVPreview.BCancelClick(Sender: TObject);
 begin
- cancelled:=true;
+ StopReport;
 end;
 
 procedure TFRpVPreview.ACancelExecute(Sender: TObject);
 begin
- cancelled:=true;
+ StopReport;
 end;
 
 procedure TFRpVPreview.FormCloseQuery(Sender: TObject;
   var CanClose: Boolean);
 begin
- if Not ANext.Enabled then
- begin
-  cancelled:=true;
- end;
+ // Closing it stops the report
+ StopReport;
 end;
 
 procedure TFRpVPreview.FormKeyDown(Sender: TObject; var Key: Word;
@@ -856,6 +1070,13 @@ var
 begin
  if not Assigned(fpreviewcontrol) then
   exit;
+ // Nothing moves the pages while they are calculated
+ if FBusy>0 then
+ begin
+  if Key=VK_ESCAPE then
+   StopReport;
+  exit;
+ end;
  if (ssShift in Shift) then
   increment:=REP_C_WHEELINC
  else
@@ -884,8 +1105,11 @@ end;
 
 procedure TFRpVPreview.DisableControls(enablebar:boolean);
 begin
- BCancel.Left:=BExit.Left+BExit.Width;
- BCancel.Visible:=true;
+ inc(FBusy);
+ if FBusy>1 then
+  exit;
+ cancelled:=false;
+ ACancel.Enabled:=true;
  AScale100.Enabled:=false;
  AScaleFull.Enabled:=false;
  AScaleWide.Enabled:=false;
@@ -906,7 +1130,14 @@ end;
 
 procedure TFRpVPreview.EnableControls;
 begin
- BCancel.Visible:=false;
+ dec(FBusy);
+ if FBusy>0 then
+  exit;
+ PProgress.Visible:=false;
+ if (fpreviewcontrol is TRpPreviewControl) and FPageShown then
+  if Assigned(TRpPreviewControl(fpreviewcontrol).Report) then
+   if TRpPreviewControl(fpreviewcontrol).Report.Stopped then
+    ReportStopped;
  AScale100.Enabled:=true;
  AScaleFull.Enabled:=true;
  AScaleWide.Enabled:=true;
@@ -934,12 +1165,7 @@ procedure TFRpVPreview.AParamsExecute(Sender: TObject);
 begin
  if ShowUserParams(TRpPreviewControl(fpreviewcontrol).Report.Params) then
  begin
-  DisableControls(true);
-  try
-   fpreviewcontrol.RefreshMetafile;
-  finally
-   EnableControls;
-  end;
+  RefreshReport;
  end;
 end;
 
@@ -993,7 +1219,12 @@ procedure TFRpVPreview.EPageNumKeyDown(Sender: TObject; var Key: Word;
 begin
  if Key=VK_RETURN then
  begin
-  PreviewControl.Page:=StrToInt(EPageNum.Text)-1;
+  DisableControls(true);
+  try
+   PreviewControl.Page:=StrToInt(EPageNum.Text)-1;
+  finally
+   EnableControls;
+  end;
  end;
 end;
 
@@ -1204,17 +1435,13 @@ procedure TFRpVPreview.APageSetupExecute(Sender: TObject);
 begin
  if rppagesetupvcl.ExecutePageSetup(TRpPreviewControl(fpreviewcontrol).Report) then
  begin
-  DisableControls(true);
-  try
-   fpreviewcontrol.RefreshMetafile;
-  finally
-   EnableControls;
-  end;
+  RefreshReport;
  end;
 end;
 
 procedure TFRpVPreview.OnPageDrawn(prm:TRpPreviewMeta);
 begin
+ FPageShown:=true;
  EPageNum.Text:=IntToStr(prm.Page+1);
 end;
 
@@ -1222,13 +1449,23 @@ end;
 procedure TFRpVPreview.MEntire1Click(Sender: TObject);
 begin
  // Adjust to entirepage
- PreviewControl.EntirePageCount:=TMenuItem(Sender).Tag;
- PreviewControl.AutoScale:=AScaleEntirePage;
+ DisableControls(true);
+ try
+  PreviewControl.EntirePageCount:=TMenuItem(Sender).Tag;
+  PreviewControl.AutoScale:=AScaleEntirePage;
+ finally
+  EnableControls;
+ end;
 end;
 
 procedure TFRpVPreview.AScaleFullExecute(Sender: TObject);
 begin
- PreviewControl.AutoScale:=AScaleEntirePage;
+ DisableControls(true);
+ try
+  PreviewControl.AutoScale:=AScaleEntirePage;
+ finally
+  EnableControls;
+ end;
 end;
 
 procedure TFRpVPreview.MEntirePagePopup(Sender: TObject);

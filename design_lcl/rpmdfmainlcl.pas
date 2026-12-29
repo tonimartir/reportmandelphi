@@ -3020,7 +3020,7 @@ begin
   try
     previewCtrl := TRpPreviewControl.Create(nil);
     try
-      previewCtrl.Report := FReport;
+      previewCtrl.DelayReport(FReport);
       // The preview generates the pages inside its modal loop: their errors
       // reach Application.OnException (HandleApplicationException)
       Inc(FReportRunning);

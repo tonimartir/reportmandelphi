@@ -441,6 +441,7 @@ var
  FontSize:integer;
  rowinit:integer;
  version:string;
+ pagecount:integer;
 {$ENDIF}
 begin
 {$IFNDEF DOTNETD}
@@ -462,6 +463,10 @@ begin
   if topage>metafile.CurrentPageCount-1 then
    topage:=metafile.CurrentPageCount-1;
  end;
+ // The total is said when every page is calculated before the export begins
+ pagecount:=-1;
+ if metafile.Finished then
+  pagecount:=metafile.CurrentPageCount;
  // Distribute in rows and columns
  columns:=TStringList.Create;
  rows:=TStringList.Create;
@@ -533,11 +538,18 @@ begin
       begin
        // Get the time
        mmfirst:=TimeGetTime;
-       aform.LRecordCount.Caption:=SRpPage+':'+ IntToStr(i+1)+
-         ' - '+SRpItem+':'+ IntToStr(j+1);
+       if not aform.cancelled then
+        aform.LRecordCount.Caption:=RpProgressText(rpProgressRendering,'',-1,-1,
+         i+1,pagecount);
        Application.ProcessMessages;
        if aform.cancelled then
-        Raise Exception.Create(SRpOperationAborted);
+       begin
+        // Excel is not left running with half a book
+        wb.Close(false);
+        if not visible then
+         Excel.Quit;
+        Raise ERpOperationAborted.Create;
+       end;
       end;
      end;
     end;
@@ -631,16 +643,23 @@ begin
  done:=false;
  LTittle.Caption:=tittle;
  LProcessing.Visible:=true;
- if isxml then
-  DoExportMetafileXML(metafile,filename,self,allpages,frompage,topage,onesheet)
- else
-  DoExportMetafile(metafile,filename,self,isvisible,allpages,frompage,topage,onesheet);
+ try
+  if isxml then
+   DoExportMetafileXML(metafile,filename,self,allpages,frompage,topage,onesheet)
+  else
+   DoExportMetafile(metafile,filename,self,isvisible,allpages,frompage,topage,onesheet);
+ except
+  // The export returns False
+  on E:ERpOperationAborted do
+   Close;
+ end;
 end;
 
 
 procedure TFRpExcelProgress.BCancelClick(Sender: TObject);
 begin
  cancelled:=true;
+ LRecordCount.Caption:=TranslateStr(2095,'Stopping...');
 end;
 
 

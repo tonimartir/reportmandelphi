@@ -660,6 +660,7 @@ begin
     end;
    end;
  finally
+   BCancel.Visible:=false;
    EnableButtons;
   end;
  end;
@@ -1007,7 +1008,12 @@ var
 begin
  afilename:=RpTempFileName;
 
- SaveMetafileToPDF(Metafile,afilename,true, true);
+ cancelled:=false;
+ try
+  SaveMetafileToPDF(Metafile,afilename,true, true);
+ finally
+  BCancel.Visible:=false;
+ end;
  try
   rptypes.SendMail('',AnsiString(ExtractFileName(afilename)),'',AnsiString(afilename),AnsiString(ExtractFilePath(ChangeFileExt(afilename,'.pdf'))));
  finally
@@ -1019,8 +1025,22 @@ procedure TFRpMetaVCL.OnProgress(Sender:TObject;records,pagecount:integer;var do
 var
  meta:TRpMetafilereport;
 begin
- BCancel.Caption:=SRpPage+':'+FormatFloat('##,##',pagecount)+' '+SrpCancel;
  meta:=TRpMetafileReport(Sender);
+ // Exporting it
+ if meta.Drawing then
+ begin
+  if not cancelled then
+   BCancel.Caption:=meta.ProgressText+' - '+SRpCancel;
+  BCancel.Visible:=true;
+  Application.ProcessMessages;
+  docancel:=cancelled;
+{$IFDEF MSWINDOWS}
+  if Application.Active and ((GetAsyncKeyState(VK_ESCAPE) AND $8000)<>0) then
+   docancel:=true;
+{$ENDIF}
+  exit;
+ end;
+ BCancel.Caption:=SRpPage+':'+FormatFloat('##,##',pagecount)+' '+SrpCancel;
  if meta.Finished then
  begin
   BCancel.Visible:=false;

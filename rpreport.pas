@@ -57,6 +57,8 @@ type
  TRpReport=class(TRpBaseReport)
   private
    FExternalsLoaded:Boolean;
+   procedure StartPrint(Driver:TRpPrintDriver);
+   function CalcNextPage:boolean;
   protected
     procedure DoUpdatepageSize(Driver:TRpPrintDriver;metafilepage:TRpMetafilePage;updatePrinter: boolean);
     procedure Notification(AComponent:TComponent;Operation:TOperation);override;
@@ -313,6 +315,7 @@ var
  forcetwopass:boolean;
  hardwarecopies:integer;
  hardwarecollate:boolean;
+ pagecount:integer;
 begin
  if copies<0 then
   exit;
@@ -365,6 +368,7 @@ begin
     RequestPage(MAX_PAGECOUNT);
     // Now the report is calculate with GetPageCount
     endprintexecuted:=true;
+    pagecount:=metafile.CurrentPageCount;
     // Then draw the generated metafile
     if topage>metafile.CurrentPageCount-1 then
      topage:=metafile.CurrentPageCount-1;
@@ -372,6 +376,7 @@ begin
     begin
      for j:=frompage to topage do
      begin
+      ProgressDrawing(j+1,pagecount);
       for i:=1 to copies do
       begin
        if printedfirst then
@@ -400,6 +405,7 @@ begin
       metafile.DeletePage(metafile.CurrentPageCount-1);
      end;
     end;
+    ProgressFinishing;
     Driver.EndDocument;
    except
     Driver.AbortDocument;
@@ -458,6 +464,7 @@ begin
       end;
      end;
     end;
+    ProgressFinishing;
     Driver.EndDocument;
    except
     Driver.AbortDocument;
@@ -474,19 +481,7 @@ end;
 
 procedure TRpReport.EndPrint;
 begin
- if (FExecuting) then
- begin
-  if not LastPage then
-  begin
-   AbortingThread:=true;
-{$IFDEF MSWINDOWS}
-   WaitForSingleObject(FThreadExec.Handle,INFINITE);
-{$ENDIF}
-{$IFDEF LINUX}
-   FThreadExec.WaitFor;
-{$ENDIF}
-  end;
- end;
+ AbortAsyncThread;
  DeActivateDatasets;
  FEvaluator.Free;
  FEvaluator:=nil;
@@ -496,7 +491,12 @@ begin
  printing:=false;
  if (FTotalPagesList.Count>0) then
   if (not TwoPass) then
+  begin
+   // The pages of a report that is stopped are not counted
+   if Stopped then
+    exit;
    raise Exception.Create(SRpSTwoPassReportNeeded+'-'+TranslateStr(50,'Page setup'));
+  end;
  metafile.UpdateTotalPages(FTotalPagesList);
 end;
 
@@ -531,7 +531,7 @@ begin
   end
   else
 {$ENDIF}
-   DataInfo.Items[index].Dataset.Next;
+   DataInfo.Items[index].NextRecord;
   UpdateCachedSources(subrep.Alias);
   // Update all dependent cached datasets
   // If its the last record no group change
@@ -548,6 +548,9 @@ begin
   begin
    if not grouprestore then
    begin
+    // Back to the previous record when a group changes, and again to this one:
+    // it is counted once
+    ProgressRecordReached(subrep,true);
     subrep.GroupChanged;
     if subrep.CurrentGroupIndex>0 then
     begin
@@ -557,7 +560,7 @@ begin
       data.DoPrior
      else
 {$ENDIF}
-      datainfo.Items[index].Dataset.Prior;
+      datainfo.Items[index].PriorRecord;
     end
     else
      subrep.SubReportChanged(rpDataChange);
@@ -873,6 +876,7 @@ begin
     begin
      if subrep.IsDataAvailable then
      begin
+      ProgressRecordReached(subrep,false);
       subrep.SubReportChanged(rpSubReportStart);
       subrep.SubReportChanged(rpDataChange);
       break;
@@ -943,6 +947,28 @@ begin
 end;
 
 procedure TRpReport.BeginPrint(Driver:TRpPrintDriver);
+begin
+ // From the progress event of this same report
+ if InProgress then
+  Raise ERpOperationAborted.Create;
+ ClearProgress;
+ try
+  StartPrint(Driver);
+ except
+  // What it raises is that it was stopped, whatever the section, the
+  // expression or the dataset where it happened says
+  if Stopped then
+  begin
+   DeActivateDatasets;
+   LastPage:=true;
+   metafile.Finish;
+   Raise ERpOperationAborted.Create;
+  end;
+  Raise;
+ end;
+end;
+
+procedure TRpReport.StartPrint(Driver:TRpPrintDriver);
 var
  i,index:integer;
  efile:TEmbeddedFile;
@@ -1133,6 +1159,7 @@ begin
  end;
 
 
+ UpdateDataWait;
  ActivateDatasets;
  try
   // After activating dataset we must check wich subreport to activate
@@ -1236,6 +1263,7 @@ begin
   end;
   if dataavail then
   begin
+   ProgressRecordReached(subrep,false);
    subrep.SubReportChanged(rpSubReportStart);
    subrep.SubReportChanged(rpDataChange);
    CurrentSectionIndex:=-1;
@@ -1260,6 +1288,22 @@ end;
 
 // Resturns true if is the last pabe
 function TRpReport.PrintNextPage:boolean;
+begin
+ // The listener may have been assigned after BeginPrint
+ UpdateDataWait;
+ try
+  Result:=CalcNextPage;
+ except
+  if Stopped then
+  begin
+   EndStopped;
+   Raise ERpOperationAborted.Create;
+  end;
+  Raise;
+ end;
+end;
+
+function TRpReport.CalcNextPage:boolean;
 var
  sectionext:TPoint;
  pagefooters:TStringList;
@@ -1657,6 +1701,7 @@ begin
   Raise Exception.Create(SRpErrorProcessing+#10+lasterrorprocessing);
  inc(Pagenum);
  inc(Pagenumgroup);
+ ProgressProcessing;
 
  // Updates page size, and orientation
  if not printingonepass then
@@ -1851,8 +1896,11 @@ begin
   on E:Exception do
   begin
    pagefooters.Free;
-   errorprocessing:=true;
-   lasterrorprocessing:=E.Message;
+   if not Stopped then
+   begin
+    errorprocessing:=true;
+    lasterrorprocessing:=E.Message;
+   end;
    raise;
   end;
  end;

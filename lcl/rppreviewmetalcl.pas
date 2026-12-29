@@ -382,6 +382,9 @@ begin
     exit;
   if not Assigned(FMetafile) then
     exit;
+  // Resized while the pages are calculated: it is drawn at the end
+  if FMetafile.InProgress then
+    exit;
   if (FPage < 0) then
     FPage := 0;
   if ((Width = 0) or (Height = 0)) then

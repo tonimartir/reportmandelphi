@@ -101,6 +101,9 @@ type
     // transport-level error (signaling lost, DC closed, etc.).
     procedure MarkDead(Client: TRpDcHubClient);
 
+    // Ends the query that runs for this database, from another thread.
+    procedure AbortBusy(HubDatabaseId: Int64);
+
     // Close and free every session in the pool. Safe to call from
     // Destroy.
     procedure CloseAll;
@@ -252,6 +255,20 @@ begin
     entry.Dead := False;
     FEntries.Add(entry);
     Result := newClient;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TRpDcHubChannelPool.AbortBusy(HubDatabaseId: Int64);
+var
+  i: Integer;
+begin
+  FLock.Acquire;
+  try
+    for i := 0 to FEntries.Count - 1 do
+      if FEntries[i].Busy and (FEntries[i].HubDatabaseId = HubDatabaseId) then
+        FEntries[i].Client.AbortCurrent;
   finally
     FLock.Release;
   end;

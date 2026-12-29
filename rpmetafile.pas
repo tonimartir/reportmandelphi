@@ -86,6 +86,7 @@ const
  FIRST_ALLOCATED_WIDESTRING=1000;
 type
  TMetaFileWorkProgress=procedure (Sender:TObject;records,pagecount:integer;var docancel:boolean) of object;
+ TMetaFileProgressText=function:widestring of object;
 
  TMetaFileVersion=(MetaVersion2_2,MetaVersion2_4,MetaVersion3_0,MetaVersion4_1);
  TStopWork=procedure of object;
@@ -384,6 +385,10 @@ type
    FMemStream:TMemoryStream;
    FTextsFound:TStringList;
    FTextsFoundByPage:TStringList;
+   FDrawing:Boolean;
+   FDrawingPage:integer;
+   FDrawingPageCount:integer;
+   FDrawingTime:TDateTime;
    FPDFConformance:TPDFConformanceType;
    FPDFCompressed:boolean;
    FDocAuthor:string;
@@ -429,6 +434,11 @@ type
 {$ENDIF}
    OnWorkProgress:TMetaFileWorkProgress;
    OnStopWork:TStopWork;
+   // What the report that calculates this metafile is doing
+   OnProgressText:TMetaFileProgressText;
+   // The report calls OnWorkProgress: its pages are being calculated, and
+   // painting them from there would show one that is not finished
+   InProgress:Boolean;
    OnRequestData:TOnRequestData;
    Title:string;
    critsec:SyncObjs.TCriticalSection;
@@ -455,6 +465,18 @@ type
    function RequestPage(pageindex:integer):boolean;
    procedure WorkProgress(Sender:TObject;records,pagecount:integer;var docancel:boolean);
    procedure WorkAsyncError(amessage:string);
+   // Its pages are going to be drawn, printed or exported: DrawingProgress
+   // calls OnWorkProgress for each of them (from 1) and raises
+   // ERpOperationAborted when it is stopped. The total of pages is said when all
+   // of them were already calculated at the beginning. EndDrawing always
+   procedure BeginDrawing;
+   procedure DrawingProgress(page:integer);
+   procedure EndDrawing;
+   // The progress as a text for the user, for OnWorkProgress
+   function ProgressText:widestring;
+   property Drawing:Boolean read FDrawing;
+   property DrawingPage:integer read FDrawingPage;
+   property DrawingPageCount:integer read FDrawingPageCount;
    procedure Finish;
    procedure StopWork;
    procedure NewEmbeddedFile(fileName,mimeType: string;AFRelationShip: TPDFAFRelationShip;
@@ -1071,7 +1093,6 @@ var
  i:integer;
  acount:integer;
  ainteger:integer;
- docancel:boolean;
  ssize:Int64;
  rpSignature: string;
  fileCount: integer;
@@ -1164,6 +1185,8 @@ begin
  // Write pagecount
  acount:=FPages.Count;
  Stream.Write(acount,sizeof(acount));
+ BeginDrawing;
+ try
  for i:=0 to FPages.count-1 do
  begin
   if i=0 then
@@ -1184,13 +1207,10 @@ begin
   Stream.Write(separator,sizeof(separator));
 
   TRpMetafilePage(FPages.items[i]).SaveToStream(Stream);
-  if Assigned(OnWorkProgress) then
-  begin
-   docancel:=false;
-   OnWorkProgress(Self,-1,CurrentPageCount,docancel);
-   if (docancel) then
-    Raise Exception.Create(SRpOperationAborted);
-  end;
+  DrawingProgress(i+1);
+ end;
+ finally
+  EndDrawing;
  end;
 end;
 
@@ -1504,7 +1524,7 @@ begin
     docancel:=false;
     OnWorkProgress(Self,-1,FIntPageCount,docancel);
     if (docancel) then
-     Raise Exception.Create(SRpOperationAborted);
+     Raise ERpOperationAborted.Create;
    end;
   end;
   bytesread:=Stream.Read(separator,sizeof(separator));
@@ -1533,7 +1553,7 @@ begin
    docancel:=false;
    OnWorkProgress(Self,-1,FIntPageCount,docancel);
    if (docancel) then
-    Raise Exception.Create(SRpOperationAborted);
+    Raise ERpOperationAborted.Create;
   end;
  end;
  if Fpages.Count>0 then
@@ -1770,10 +1790,19 @@ var
 begin
  fstream:=TFileStream.Create(filename,fmCreate);
  try
-  SaveToStream(fstream,compressed);
- finally
-  fstream.free;
- end
+  try
+   SaveToStream(fstream,compressed);
+  finally
+   fstream.free;
+  end;
+ except
+  // Stopped: half a file is not left
+  on E:ERpOperationAborted do
+  begin
+   SysUtils.DeleteFile(filename);
+   Raise;
+  end;
+ end;
 end;
 
 procedure TRpMetafileReport.LoadFromFile(filename:string;clearfirst:boolean=true);
@@ -2157,6 +2186,51 @@ begin
   end;
  end;
  Result:=FFinished;
+end;
+
+procedure TRpMetafileReport.BeginDrawing;
+begin
+ FDrawing:=true;
+ FDrawingPage:=0;
+ FDrawingPageCount:=-1;
+ if FFinished then
+  FDrawingPageCount:=CurrentPageCount;
+ FDrawingTime:=0;
+end;
+
+procedure TRpMetafileReport.DrawingProgress(page:integer);
+const
+ // A tenth of a second
+ DRAWING_INTERVAL=1/24/60/60/10;
+var
+ docancel:boolean;
+begin
+ FDrawingPage:=page;
+ if not Assigned(OnWorkProgress) then
+  exit;
+ if Abs(Now-FDrawingTime)<DRAWING_INTERVAL then
+  exit;
+ FDrawingTime:=Now;
+ docancel:=false;
+ OnWorkProgress(Self,-1,CurrentPageCount,docancel);
+ if docancel then
+  Raise ERpOperationAborted.Create;
+end;
+
+procedure TRpMetafileReport.EndDrawing;
+begin
+ FDrawing:=false;
+end;
+
+function TRpMetafileReport.ProgressText:widestring;
+begin
+ if FDrawing then
+  Result:=RpProgressText(rpProgressRendering,'',-1,-1,FDrawingPage,FDrawingPageCount)
+ else
+  if Assigned(OnProgressText) then
+   Result:=OnProgressText
+  else
+   Result:=RpProgressText(rpProgressProcessing,'',-1,-1,CurrentPageCount,-1);
 end;
 
 procedure TRpMetafileReport.WorkProgress(Sender:TObject;records,pagecount:integer;var docancel:boolean);

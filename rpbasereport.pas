@@ -189,6 +189,16 @@ type
    fintpageindex:integer;
    FOnWorkAsyncError:TWorkAsyncError;
    FOnWorkProgress:TMetaFileWorkProgress;
+   FProgressStage:TRpProgressStage;
+   // Not its alias: an asynchronous report writes it in its thread
+   FProgressItem:TRpDataInfoItem;
+   FProgressRecord:integer;
+   FProgressRecordCount:integer;
+   FProgressPage:integer;
+   FProgressPageCount:integer;
+   FProgressSubReport:TRpSubReport;
+   FInProgress:Boolean;
+   FStopped:Boolean;
   FModified:Boolean;
    procedure FInternalOnReadError(Reader: TReader; const Message: string;
     var Handled: Boolean);
@@ -209,6 +219,14 @@ type
    procedure SetBidiModes(Value:TStrings);
    function Newlanguage(alanguage:integer):integer;
    procedure StopWork;
+   function Listening:Boolean;
+   procedure CallProgress;
+   procedure DataWait(Sender:TObject;var docancel:boolean);
+   procedure DataRead(Sender:TObject;const datasetalias:string;count:integer);
+   procedure WaitAsyncPage(pageindex:integer);
+   procedure WaitAsyncEnd;
+   function InAsyncThread:Boolean;
+   function GetProgressDataset:string;
   protected
     oldprintedsectionext:TPoint;
     oldprintedsection:TRpSection;
@@ -272,6 +290,22 @@ type
     procedure GetChildren(Proc: TGetChildProc; Root: TComponent);override;
     procedure UpdateCachedSources(alias:string);
     procedure CheckProgress(finished:Boolean);
+    // The progress: the queries that open, the record reached in the dataset of
+    // the main subreport (the child subreports do not change it) and the pages
+    procedure ProgressOpening(item:TRpDataInfoItem);
+    procedure ProgressProcessing;
+    procedure ProgressRecordReached(subrep:TRpSubReport;newrecord:Boolean);
+    procedure ProgressDrawing(page,pagecount:integer);
+    procedure ProgressFinishing;
+    // The queries run in the helper thread when somebody listens
+    procedure UpdateDataWait;
+    // Stops the thread of an asynchronous report and waits for its end
+    procedure AbortAsyncThread;
+    // It was stopped: the report ends in the last whole page
+    procedure EndStopped;
+    procedure ClearProgress;
+    // The progress event is being called
+    property InProgress:Boolean read FInProgress;
     procedure  FillGlobalHeaders;
     procedure ClearTotalPagesList;
     function OnGraphicOp(Top,Left,Width,Height:integer;
@@ -363,6 +397,22 @@ type
    property Evaluator:TRpEvaluator read FEvaluator;
    procedure Compose(PrevReport:TRpBaseReport;execute:Boolean;ADriver:TRpPrintDriver);
    property OnProgress:TRpProgressEvent read FOnProgress write FOnProgress;
+   // The progress, for OnProgress and for the OnWorkProgress of the metafile
+   property ProgressStage:TRpProgressStage read FProgressStage;
+   // The dataset that opens, is read or prints ('' when there is none)
+   property ProgressDataset:string read GetProgressDataset;
+   // The record reached of it, that never goes back; below 1 when it has none
+   property ProgressRecord:integer read FProgressRecord;
+   // Its records when they were all in memory already; -1 when it is not known
+   property ProgressRecordCount:integer read FProgressRecordCount;
+   property ProgressPage:integer read FProgressPage;
+   // The pages of the report when they were all calculated before drawing
+   // began; -1 while they are being calculated
+   property ProgressPageCount:integer read FProgressPageCount;
+   // It was stopped: the pages that it has are not the whole report
+   property Stopped:Boolean read FStopped;
+   // The progress as a text for the user, in his language
+   function ProgressText:widestring;
    property AliasList:TRpAlias read FAliasList write FAliasList;
    property idenpagenum:TIdenReportVar read fidenpagenum;
    property idenlanguage:TIdenReportVar read fidenlanguage;
@@ -651,6 +701,7 @@ begin
  FOnWorkProgress:=metafile.WorkProgress;
  OnWorkAsyncError:=metafile.WorkAsyncError;
  metafile.OnStopWork:=StopWork;
+ metafile.OnProgressText:=ProgressText;
 
  FDataAlias:=TRpAlias.Create(nil);
  FTotalPagesList:=TList.Create;
@@ -802,16 +853,7 @@ destructor TRpBaseReport.Destroy;
 var
  i:integer;
 begin
- if (FExecuting) then
- begin
-  AbortingThread:=false;
-{$IFDEF MSWINDOWS}
-   WaitForSingleObject(FThreadExec.Handle,INFINITE);
-{$ENDIF}
-{$IFDEF LINUX}
-   FThreadExec.WaitFor;
-{$ENDIF}
- end;
+ AbortAsyncThread;
  FGroupHeaders.free;
  gheaders.free;
  gfooters.free;
@@ -1382,6 +1424,7 @@ begin
   begin
    if FDataInfo.Items[i].OpenOnStart then
    begin
+    ProgressOpening(FDataInfo.Items[i]);
     UpdateParamsBeforeOpen(i,true);
     FDataInfo.Items[i].Connect(DatabaseInfo,Params);
     CheckProgress(false);
@@ -1567,9 +1610,19 @@ procedure TRpBaseReport.DeActivateDatasets;
 var
  i:integer;
 begin
+ // Nothing of the connections can be closed while a query runs
+ FDataInfo.EndDataCalls;
  for i:=0 to FDataInfo.Count-1 do
  begin
-  FDataInfo.Items[i].DisConnect;
+  try
+   FDataInfo.Items[i].DisConnect;
+  except
+   // Some drivers say again, when it is closed, that the query was cut (Zeos
+   // with SQLite): what the report says is that it was stopped
+   if not FStopped then
+    Raise;
+   FDataInfo.Items[i].DropQuery;
+  end;
 
    {$IFDEF USERPDATASET}
   //if Assigned(FDataInfo.Items[i].CachedDataset) then
@@ -1579,7 +1632,12 @@ begin
  end;
  for i:=0 to FDatabaseInfo.Count-1 do
  begin
-  FDatabaseInfo.Items[i].DisConnect;
+  try
+   FDatabaseInfo.Items[i].DisConnect;
+  except
+   if not FStopped then
+    Raise;
+  end;
  end;
 end;
 
@@ -1609,11 +1667,233 @@ end;
 
 
 
-procedure TRpBaseReport.CheckProgress(finished:Boolean);
+// Somebody shows the progress, and may stop the report
+function TRpBaseReport.Listening:Boolean;
+begin
+ Result:=Assigned(FOnProgress) or Assigned(metafile.OnWorkProgress);
+end;
+
+// This is the thread of an asynchronous report, that can not call the events:
+// the one that waits for its pages does it
+function TRpBaseReport.InAsyncThread:Boolean;
+begin
+ Result:=false;
+ if Assigned(FThreadExec) then
+{$IFDEF MSWINDOWS}
+  Result:=GetCurrentThreadId=FThreadExec.ThreadID;
+{$ELSE}
+{$IFDEF FPC}
+  Result:=GetCurrentThreadId=FThreadExec.ThreadID;
+{$ELSE}
+  Result:=TThread.CurrentThread.ThreadID=FThreadExec.ThreadID;
+{$ENDIF}
+{$ENDIF}
+end;
+
+function TRpBaseReport.GetProgressDataset:string;
+begin
+ Result:='';
+ if Assigned(FProgressItem) then
+  Result:=FProgressItem.Alias;
+end;
+
+procedure TRpBaseReport.UpdateDataWait;
+begin
+ if Listening and (not InAsyncThread) then
+ begin
+  FDataInfo.OnDataWait:=DataWait;
+  FDataInfo.OnDataRead:=DataRead;
+ end
+ else
+ begin
+  FDataInfo.OnDataWait:=nil;
+  FDataInfo.OnDataRead:=nil;
+ end;
+end;
+
+// A query runs in the helper thread: the progress as in the calculation
+procedure TRpBaseReport.DataWait(Sender:TObject;var docancel:boolean);
+begin
+ try
+  CheckProgress(false);
+ except
+  on E:ERpOperationAborted do
+   docancel:=true;
+ end;
+end;
+
+procedure TRpBaseReport.DataRead(Sender:TObject;const datasetalias:string;count:integer);
+var
+ oldstage:TRpProgressStage;
+ oldrecord,oldcount:integer;
+ olditem:TRpDataInfoItem;
+begin
+ oldstage:=FProgressStage;
+ olditem:=FProgressItem;
+ oldrecord:=FProgressRecord;
+ oldcount:=FProgressRecordCount;
+ FProgressStage:=rpProgressReading;
+ FProgressItem:=FDataInfo.Items[FDataInfo.IndexOf(datasetalias)];
+ FProgressRecord:=count;
+ FProgressRecordCount:=-1;
+ try
+  CheckProgress(false);
+ finally
+  FProgressStage:=oldstage;
+  FProgressItem:=olditem;
+  FProgressRecord:=oldrecord;
+  FProgressRecordCount:=oldcount;
+ end;
+end;
+
+procedure TRpBaseReport.ProgressOpening(item:TRpDataInfoItem);
+begin
+ FProgressStage:=rpProgressOpening;
+ FProgressItem:=item;
+ FProgressRecord:=-1;
+ FProgressRecordCount:=-1;
+ FProgressSubReport:=nil;
+ // The window says what opens before the wait, not after it
+ if Listening and (not InAsyncThread) then
+  CallProgress;
+end;
+
+procedure TRpBaseReport.ProgressProcessing;
+begin
+ FProgressStage:=rpProgressProcessing;
+ FProgressPage:=PageNum+1;
+ FProgressPageCount:=-1;
+end;
+
+procedure TRpBaseReport.ProgressRecordReached(subrep:TRpSubReport;newrecord:Boolean);
+var
+ index:integer;
+begin
+ if Assigned(subrep.ParentSubReport) then
+  exit;
+ if FProgressSubReport<>subrep then
+ begin
+  FProgressSubReport:=subrep;
+  FProgressItem:=nil;
+  FProgressRecord:=-1;
+  FProgressRecordCount:=-1;
+  index:=-1;
+  if Length(subrep.Alias)>0 then
+   index:=FDataInfo.IndexOf(subrep.Alias);
+  if index>=0 then
+  begin
+   FProgressItem:=FDataInfo.Items[index];
+   FProgressRecordCount:=FProgressItem.MemoryRecordCount;
+   FProgressRecord:=1;
+   if Assigned(FProgressItem.Dataset) then
+    if FProgressItem.Dataset.Active and FProgressItem.Dataset.Bof and
+     FProgressItem.Dataset.Eof then
+     FProgressRecord:=0;
+  end;
+ end;
+ if newrecord then
+  inc(FProgressRecord);
+end;
+
+procedure TRpBaseReport.ProgressDrawing(page,pagecount:integer);
+begin
+ FProgressStage:=rpProgressRendering;
+ FProgressPage:=page;
+ FProgressPageCount:=pagecount;
+ CheckProgress(false);
+end;
+
+procedure TRpBaseReport.ProgressFinishing;
+begin
+ FProgressStage:=rpProgressFinishing;
+ CheckProgress(false);
+end;
+
+function TRpBaseReport.ProgressText:widestring;
+begin
+ Result:=RpProgressText(FProgressStage,ProgressDataset,FProgressRecord,
+  FProgressRecordCount,FProgressPage,FProgressPageCount);
+end;
+
+procedure TRpBaseReport.ClearProgress;
+begin
+ FStopped:=false;
+ FProgressStage:=rpProgressOpening;
+ FProgressItem:=nil;
+ FProgressSubReport:=nil;
+ FProgressRecord:=-1;
+ FProgressRecordCount:=-1;
+ FProgressPage:=0;
+ FProgressPageCount:=-1;
+end;
+
+procedure TRpBaseReport.EndStopped;
+var
+ i:integer;
+begin
+ // The page that was being calculated is not whole
+ if (not printingonepass) and (PageNum>0) and
+  (metafile.CurrentPageCount-1=PageNum) then
+ begin
+  metafile.DeletePage(PageNum);
+  for i:=FTotalPagesList.Count-1 downto 0 do
+   if TTotalPagesObject(FTotalPagesList.Items[i]).PageIndex>=PageNum then
+   begin
+    TObject(FTotalPagesList.Items[i]).Free;
+    FTotalPagesList.Delete(i);
+   end;
+ end;
+ LastPage:=true;
+ metafile.Finish;
+ EndPrint;
+end;
+
+procedure TRpBaseReport.CallProgress;
 var
  docancel:boolean;
 begin
-  if (Assigned(FOnProgress) or Assigned(metafile.OnWorkProgress)) then
+ // The windows process their messages in the event: nothing calls it again
+ // from there
+ if FInProgress then
+  exit;
+ // Get the time
+{$IFDEF MSWINDOWS}
+ mmfirst:=TimeGetTime;
+{$ENDIF}
+{$IFDEF LINUX}
+ milifirst:=now;
+{$ENDIF}
+ docancel:=false;
+ FInProgress:=true;
+ metafile.InProgress:=true;
+ try
+  if Assigned(FOnProgress) then
+   FOnProgress(Self,docancel);
+  if Assigned(metafile.OnWorkProgress) then
+   metafile.WorkProgress(Self,recordcount,metafile.CurrentPageCount,docancel);
+ finally
+  metafile.InProgress:=false;
+  FInProgress:=false;
+ end;
+ if docancel then
+ begin
+  FStopped:=true;
+  Raise ERpOperationAborted.Create;
+ end;
+end;
+
+procedure TRpBaseReport.CheckProgress(finished:Boolean);
+begin
+  if InAsyncThread then
+  begin
+   if AbortingThread then
+   begin
+    FStopped:=true;
+    Raise ERpOperationAborted.Create;
+   end;
+   exit;
+  end;
+  if Listening then
   begin
 {$IFDEF MSWINDOWS}
    mmlast:=TimeGetTime;
@@ -1624,32 +1904,7 @@ begin
    difmilis:=MillisecondsBetween(mililast,milifirst);
 {$ENDIF}
    if ((difmilis>FMilisProgres) or finished) then
-   begin
-     // Get the time
-{$IFDEF MSWINDOWS}
-    mmfirst:=TimeGetTime;
-{$ENDIF}
-{$IFDEF LINUX}
-    milifirst:=now;
-{$ENDIF}
-    docancel:=false;
-    if assigned(FThreadExec) then
-    begin
-     if AbortingThread then
-      docancel:=true;
-    end
-    else
-    begin
-     if Assigned(FOnProgress) then
-      FOnProgress(Self,docancel);
-     if Assigned(metafile.OnWorkProgress) then
-     begin
-      metafile.WorkProgress(Self,recordcount,metafile.CurrentPageCount,docancel);
-     end;
-    end;
-    if docancel then
-     Raise Exception.Create(SRpOperationAborted);
-   end;
+    CallProgress;
   end;
 end;
 
@@ -1934,9 +2189,19 @@ begin
   Driver.NewDocument(metafile,ncopies,CollateCopies);
   try
    while Not PrintNextPage do;
-  finally
-   Driver.EndDocument;
+  except
+   on E:ERpOperationAborted do
+   begin
+    Driver.AbortDocument;
+    Raise;
+   end;
+   else
+   begin
+    Driver.EndDocument;
+    Raise;
+   end;
   end;
+  Driver.EndDocument;
  finally
   EndPrint;
  end;
@@ -2566,10 +2831,77 @@ begin
  end;
 end;
 
+// The thread of an asynchronous report calculates the pages: here the progress
+// is shown, and it can be stopped
+procedure TRpBaseReport.WaitAsyncPage(pageindex:integer);
+begin
+ while ((FExecuting) AND  (metafile.CurrentPageCount<=pageindex)) do
+ begin
+{$IFDEF MSWINDOWS}
+  WaitForSingleObject(FThreadExec.Handle,50);
+{$ENDIF}
+{$IFDEF LINUX}
+  sleep(50);
+{$ENDIF}
+  try
+   CheckProgress(false);
+  except
+   on E:Exception do
+   begin
+    AbortAsyncThread;
+    Raise;
+   end;
+  end;
+ end;
+ if not FExecuting then
+  WaitAsyncEnd;
+end;
+
+procedure TRpBaseReport.WaitAsyncEnd;
+var
+ i:integer;
+ ended:Boolean;
+begin
+ if not Assigned(FThreadExec) then
+  exit;
+ repeat
+  // Its query is cut too
+  if AbortingThread then
+   for i:=0 to FDatabaseInfo.Count-1 do
+    FDatabaseInfo.Items[i].AbortCalls;
+{$IFDEF MSWINDOWS}
+  ended:=WaitForSingleObject(FThreadExec.Handle,50)<>WAIT_TIMEOUT;
+{$ENDIF}
+{$IFDEF LINUX}
+  ended:=FThreadExec.Finished;
+  if not ended then
+   sleep(20);
+{$ENDIF}
+ until ended;
+ FreeAndNil(FThreadExec);
+ FExecuting:=false;
+end;
+
+procedure TRpBaseReport.AbortAsyncThread;
+begin
+ if (not Assigned(FThreadExec)) or InAsyncThread then
+  exit;
+ if FExecuting then
+  AbortingThread:=true;
+ WaitAsyncEnd;
+end;
+
 function TRpBaseReport.RequestPage(pageindex:integer):boolean;
 var
  asyncexec:Boolean;
 begin
+ // The window asks for a page from the progress event (it is painted or
+ // resized while the report is being calculated)
+ if FInProgress then
+ begin
+  Result:=LastPage;
+  exit;
+ end;
  AsyncExec:=AsyncExecution;;
  if (LastPage) then
  begin
@@ -2592,17 +2924,7 @@ begin
  end;
  if (FExecuting) then
  begin
-   while ((FExecuting) AND  (metafile.CurrentPageCount<=pageindex)) do
-   begin
-{$IFDEF MSWINDOWS}
-   WaitForSingleObject(FThreadExec.Handle,100);
-{$ENDIF}
-{$IFDEF LINUX}
-   sleep(100);
-{$ENDIF}
-//    FThreadExec.WaitFor;
-//    WairForSingleObject(threadexec.handle);
-   end;
+   WaitAsyncPage(pageindex);
    Result:=LastPage;
    exit;
  end;
@@ -2625,24 +2947,12 @@ begin
     FThreadExec:=nil;
     raise;
    end;
-   while ((FExecuting) AND  (metafile.CurrentPageCount<=pageindex)) do
-   begin
-{$IFDEF MSWINDOWS}
-   WaitForSingleObject(FThreadExec.Handle,100);
-{$ENDIF}
-{$IFDEF LINUX}
-   sleep(100);
-{$ENDIF}
-   end;
+   WaitAsyncPage(pageindex);
   end;
  end
  else
  begin
-  if Assigned(FThreadExec) then
-  begin
-   FThreadExec.Terminate;
-   FThreadExec:=nil;
-  end;
+  WaitAsyncEnd;
   fintpageindex:=pageindex;
   DoPrintInternal();
  end;
@@ -2674,7 +2984,7 @@ begin
   on E:Exception do
   begin
    FExecuting:=false;
-   if (FThreadExec=nil) then
+   if not InAsyncThread then
     raise;
    if (not (AbortingThread)) then
    begin
@@ -2689,16 +2999,7 @@ end;
 
 procedure TRpBaseReport.StopWork;
 begin
- if Fexecuting then
- begin
-  if Assigned(FThreadExec) then
-  begin
-   AbortingThread:=true;
-   FThreadExec.Terminate;
-   FExecuting:=false;
-   FThreadExec:=nil;
-  end;
- end;
+ AbortAsyncThread;
 end;
 
 procedure TRpBaseReport.SetLanguage(index:integer);

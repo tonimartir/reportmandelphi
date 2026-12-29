@@ -33,6 +33,7 @@ type
  TRpPreviewControl=class(TRpPreviewMeta)
   private
    FReport:TRpBasereport;
+   FDelayed:Boolean;
    ndriver:TRpPrintDriver;
    procedure SetReport(Avalue:TRpBaseReport);
   protected
@@ -41,6 +42,12 @@ type
    procedure RefreshMetafile;override;
    constructor Create(AOwner:TComponent);override;
    destructor Destroy;override;
+   // Assigning the report opens its data. DelayReport only says which one it
+   // is: the window of the preview calls StartReport when it is on the screen,
+   // so the user sees what is opened and can stop it
+   procedure DelayReport(Avalue:TRpBaseReport);
+   procedure StartReport;
+   property Delayed:Boolean read FDelayed;
    property Report:TRpBaseReport read FReport write SetReport;
   end;
 
@@ -80,8 +87,12 @@ begin
  if Length(errormessage)>0 then
   RpShowMessage(errormessage);
  FReport:=Avalue;
+ FDelayed:=false;
  if Assigned(FReport) then
  begin
+  // The progress of the opening too
+  if Assigned(OnWorkProgress) then
+   FReport.metafile.OnWorkProgress:=OnWorkProgress;
   FReport.BeginPrint(ndriver);
   Metafile:=FReport.metafile;
   if Assigned(Metafile) then
@@ -90,6 +101,20 @@ begin
    Metafile.CollateCopies:=FReport.CollateCopies;
   end;
  end;
+end;
+
+procedure TRpPreviewControl.DelayReport(Avalue:TRpBaseReport);
+begin
+ Report:=nil;
+ Metafile:=nil;
+ FReport:=Avalue;
+ FDelayed:=Assigned(FReport);
+end;
+
+procedure TRpPreviewControl.StartReport;
+begin
+ if FDelayed then
+  Report:=FReport;
 end;
 
 procedure TRpPreviewControl.RefreshMetafile;

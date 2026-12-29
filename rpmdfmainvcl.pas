@@ -2267,7 +2267,7 @@ begin
   previewmodify:=false;
   prcontrol:=TRpPreviewControl.Create(nil);
   try
-   prcontrol.Report:=Report;
+   prcontrol.DelayReport(Report);
    rpvpreview.ShowPreview(prcontrol,caption);
    if previewmodify then
    begin

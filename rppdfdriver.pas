@@ -676,9 +676,11 @@ begin
   // Laid out as PDF 1.4, written as PDF/A-3: the lines keep their spacing
   adriver.PDFFile.Canvas.MeasuredAsPDF14:=pdfVersionA3 and
    (metafile.PDFConformance=PDF_1_4);
+  metafile.BeginDrawing;
   try
    for i:=frompage to topage do
    begin
+    metafile.DrawingProgress(i+1);
     for j:=0 to copies-1 do
     begin
      adriver.DrawPage(metafile.Pages[i]);
@@ -697,6 +699,7 @@ begin
    raise;
   end;
  finally
+  metafile.EndDrawing;
   adriver.free;
  end;
 end;
@@ -727,8 +730,10 @@ begin
   (metafile.PDFConformance=PDF_1_4);
  try
   metafile.RequestPage(MAX_PAGECOUNT);
+  metafile.BeginDrawing;
   for i:=0 to metafile.CurrentPageCount-1 do
   begin
+   metafile.DrawingProgress(i+1);
    adriver.DrawPage(metafile.Pages[i]);
    if i<metafile.CurrentPageCount-1 then
     adriver.NewPage(metafile.Pages[i+1]);
@@ -743,6 +748,7 @@ begin
   raise;
  end;
  finally
+  metafile.EndDrawing;
   adriver.free;
  end;
 end;
@@ -826,6 +832,9 @@ procedure TRpPDFDriver.RepProgress(Sender:TRpBaseReport;var docancel:boolean);
 var
  astring:WideString;
 begin
+ // The standard output has only the calculation, as always
+ if Sender.ProgressStage<>rpProgressProcessing then
+  exit;
  astring:=SRpRecordCount+' '+IntToStr(Sender.CurrentSubReportIndex)
   +':'+SRpPage+':'+FormatFloat('#########,####',Sender.PageNum)+'-'+
   FormatFloat('#########,####',Sender.RecordCount);

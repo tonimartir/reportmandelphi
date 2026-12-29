@@ -399,6 +399,22 @@ begin
   end;
 end;
 
+// The handler installed into rpdatahttp.RpDatasetDirectAbort: the user
+// stopped the report while TryDirectImpl waits in another thread.
+procedure AbortDirectImpl(ADatabaseHttp: TObject);
+var
+  pool: TRpDcHubChannelPool;
+begin
+  GLock.Acquire;
+  try
+    pool := GPool;
+  finally
+    GLock.Release;
+  end;
+  if pool <> nil then
+    pool.AbortBusy((ADatabaseHttp as TRpDatabaseHttp).HubDatabaseId);
+end;
+
 function GetApiKeyForDatabase(HubDatabaseId: Int64): string;
 begin
   Result := '';
@@ -574,6 +590,7 @@ begin
       60, 600);  // 60s idle, 10min max-life
 
     rpdatahttp.RpDatasetDirectTry := TryDirectImpl;
+    rpdatahttp.RpDatasetDirectAbort := AbortDirectImpl;
   finally
     GLock.Release;
   end;
@@ -585,6 +602,7 @@ begin
   GLock.Acquire;
   try
     rpdatahttp.RpDatasetDirectTry := nil;
+    rpdatahttp.RpDatasetDirectAbort := nil;
     if GPool <> nil then
     begin
       GPool.Free;

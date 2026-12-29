@@ -130,6 +130,9 @@ type
     FOnValidateServerCertificate: TValidateCertificateEvent;
     FCurrentMethod: string;
     FCurrentURL: string;
+    // The connection of the request that runs, for Abort
+    FAbortLock: TRTLCriticalSection;
+    FHandler: TSocketHandler;
     function GetCustomHeader(const AName: string): string;
     procedure SetCustomHeader(const AName, AValue: string);
     function GetContentType: string;
@@ -144,12 +147,17 @@ type
     procedure SetUserAgent(const AValue: string);
     procedure DoGetSocketHandler(Sender: TObject; const UseSSL: Boolean;
       out AHandler: TSocketHandler);
+    // The connection is going to be freed
+    procedure HandlerGone(AHandler: TSocketHandler);
   protected
     function DoExecute(const AMethod, AURL: string; ASource,
       AResponseContent: TStream; const AHeaders: TNetHeaders): IHTTPResponse; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    // Cuts the request that another thread runs: it raises there. Nothing
+    // happens while it is not connected yet
+    procedure Abort;
     function Execute(const ARequestMethod, AURL: string;
       const ASourceStream: TStream = nil; const AContentStream: TStream = nil;
       const AHeaders: TNetHeaders = nil): IHTTPResponse;
@@ -711,6 +719,15 @@ begin
 end;
 
 type
+  { TRpSocketHandler: a plain connection that TNetHTTPClient.Abort can cut }
+
+  TRpSocketHandler = class(TSocketHandler)
+  private
+    FClient: TNetHTTPClient;
+  public
+    destructor Destroy; override;
+  end;
+
   { TRpOpenSSLSocketHandler }
 
   TRpOpenSSLSocketHandler = class(TOpenSSLSocketHandler)
@@ -719,8 +736,23 @@ type
   protected
     function DoVerifyCert: Boolean; override;
   public
+    destructor Destroy; override;
     function Recv(const Buffer; Count: Integer): Integer; override;
   end;
+
+destructor TRpSocketHandler.Destroy;
+begin
+  if FClient <> nil then
+    FClient.HandlerGone(Self);
+  inherited Destroy;
+end;
+
+destructor TRpOpenSSLSocketHandler.Destroy;
+begin
+  if FClient <> nil then
+    FClient.HandlerGone(Self);
+  inherited Destroy;
+end;
 
 function TRpOpenSSLSocketHandler.Recv(const Buffer; Count: Integer): Integer;
 var
@@ -1142,10 +1174,12 @@ begin
   FHandleRedirects := True;
   FMaxRedirects := 5;
   FSynchronizeEvents := True;
+  InitCriticalSection(FAbortLock);
 end;
 
 destructor TNetHTTPClient.Destroy;
 begin
+  DoneCriticalSection(FAbortLock);
   FCustomHeaders.Free;
   inherited Destroy;
 end;
@@ -1233,9 +1267,16 @@ var
   LError: string;
   LHandler: TRpOpenSSLSocketHandler;
 begin
-  AHandler := nil;
   if not UseSSL then
+  begin
+    AHandler := TRpSocketHandler.Create;
+    TRpSocketHandler(AHandler).FClient := Self;
+    EnterCriticalSection(FAbortLock);
+    FHandler := AHandler;
+    LeaveCriticalSection(FAbortLock);
     Exit;
+  end;
+  AHandler := nil;
   if not RpOpenSSLAvailable(LError) then
     raise ENetHTTPClientException.Create(LError);
   LHandler := TRpOpenSSLSocketHandler.Create;
@@ -1246,6 +1287,29 @@ begin
   LHandler.VerifyPeerCert := False;
   LHandler.SendHostAsSNI := True;
   AHandler := LHandler;
+  EnterCriticalSection(FAbortLock);
+  FHandler := AHandler;
+  LeaveCriticalSection(FAbortLock);
+end;
+
+procedure TNetHTTPClient.HandlerGone(AHandler: TSocketHandler);
+begin
+  EnterCriticalSection(FAbortLock);
+  if FHandler = AHandler then
+    FHandler := nil;
+  LeaveCriticalSection(FAbortLock);
+end;
+
+procedure TNetHTTPClient.Abort;
+begin
+  EnterCriticalSection(FAbortLock);
+  try
+    // The blocked read of the other thread returns without data
+    if (FHandler <> nil) and (FHandler.Socket <> nil) then
+      fpshutdown(FHandler.Socket.Handle, 2);
+  finally
+    LeaveCriticalSection(FAbortLock);
+  end;
 end;
 
 {$IFDEF MSWINDOWS}

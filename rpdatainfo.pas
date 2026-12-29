@@ -24,6 +24,17 @@ interface
 
 {$I rpconf.inc}
 
+// The queries of a report that somebody listens to (its progress) run in a
+// helper thread, so that the window lives and they can be cut: FireDAC, Zeos
+// (when its version has AbortOperation) and the Agent. The Delphi versions
+// without FireDAC compile the direct calls only
+{$IFDEF FIREDAC}
+ {$DEFINE RPDATACALLS}
+{$ENDIF}
+{$IFDEF FPC}
+ {$DEFINE RPDATACALLS}
+{$ENDIF}
+
 {$IFDEF FPC}
 // The exact case of the file in the repository: a case-sensitive file system
 // (Linux, also when cross compiling for Windows) does not find another one
@@ -84,6 +95,9 @@ uses Classes,SysUtils,
 {$IFDEF USEZEOS}
  {$DEFINE USENEWLINK}
  ZDbcIntfs,ZAbstractRODataset, ZDataset, ZConnection,
+ {$IFDEF RPDATACALLS}
+ ZClasses,
+ {$ENDIF}
 {$ENDIF}
 {$IFDEF FIREDAC}
   FireDAC.Phys, FireDAC.Stan.Intf, FireDAC.Comp.Client,FireDAC.Stan.Def,FireDAC.DApt,FireDAC.Stan.Option,
@@ -382,6 +396,11 @@ type
    destructor Destroy;override;
    procedure Connect(params:TRpParamList);
    procedure DisConnect;
+   // Cuts, from another thread, the query that runs in the connection of the
+   // report: it ends there with an error, or with fewer rows and no error.
+   // Nothing happens with a connection of the application, with a driver that
+   // can not do it or when no query runs
+   procedure AbortCalls;
    constructor Create(Collection:TCollection);override;
    { IInterface }
 {$IFDEF FPC}
@@ -538,6 +557,20 @@ type
   FSQLExplanationError: WideString;
   FHubSchemaId: Int64;
   FSchemaName: string;
+   // Its queries can run in the helper thread of the list
+   FCanWait:Boolean;
+   // Rows left to read in the helper thread because the last ones were slow
+   FSlowRows:integer;
+   // DetailLinks and the version of the links it was looked at with
+   FDetailLinks:integer;
+   FDetailLinksVersion:integer;
+   function CanWaitInThread(baseinfo:TRpDatabaseInfoItem):Boolean;
+   function DetailLinks:integer;
+   function RowMayWait:Boolean;
+   procedure CallOpen;
+   procedure CallNext;
+   procedure CallPrior;
+   procedure ReadRows(ACount:integer);
    procedure SetDataUnions(Value:TStrings);
   procedure AssertCanModify(const AReason:string);
    procedure SetDatabaseAlias(Value:string);
@@ -570,6 +603,17 @@ type
    procedure Assign(Source:TPersistent);override;
    procedure Connect(databaseinfo:TRpDatabaseInfoList;params:TRpParamList);
    procedure Disconnect;
+   // When Disconnect fails with a query that was cut: it is left half closed,
+   // and the next Connect makes another one
+   procedure DropQuery;
+   // Dataset.Next and Dataset.Prior, in the helper thread when they may have
+   // to wait for the database (a new block of rows, the detail queries)
+   procedure NextRecord;
+   procedure PriorRecord;
+   // The records of the dataset when they are all in memory (the Agent,
+   // MyBase, a TClientDataSet of the application); -1 when it is not known:
+   // it is never read ahead to know it
+   function MemoryRecordCount:integer;
    // A detail made of a union of datasets that were all read to the end:
    // opening it again would leave it without records, the ones it has are
    // filtered by its master
@@ -634,9 +678,25 @@ type
    property ParallelUnion:Boolean read FParallelUnion write FParallelUnion default false;
   end;
 
+ // While a query runs in the helper thread, the thread of the report calls this
+ // event again and again: it shows the progress, and docancel cuts the query
+ TRpDataWaitEvent=procedure(Sender:TObject;var docancel:boolean) of object;
+ // The rows of a dataset copied to memory so far (the answer of the Agent)
+ TRpDataReadEvent=procedure(Sender:TObject;const datasetalias:string;
+  count:integer) of object;
+
  TRpDataInfoList=class(TCollection)
   private
    FReport:TComponent;
+   FOnDataWait:TRpDataWaitEvent;
+   FOnDataRead:TRpDataReadEvent;
+{$IFDEF RPDATACALLS}
+   FCallThread:TThread;
+   FCallRunning:Boolean;
+   FCallStopped:Boolean;
+   FCallAbort:TRpDataCall;
+{$ENDIF}
+   FLinksVersion:integer;
    function GetItem(Index:Integer):TRpDataInfoItem;
    procedure SetItem(index:integer;Value:TRpDataInfoItem);
   procedure AssertCanModify(const AReason:string);
@@ -652,6 +712,20 @@ type
    property Items[index:integer]:TRpDataInfoItem read GetItem write SetItem;default;
    property Report:TComponent read FReport;
    constructor Create(rep:TComponent);
+   destructor Destroy;override;
+   // Runs ACall in the helper thread and waits for it calling OnDataWait.
+   // Without OnDataWait it is just called here. When it is stopped, AAbort is
+   // called until ACall ends, and ERpOperationAborted is raised whatever
+   // ACall did: a query that is cut may end without an error and with fewer
+   // rows
+   procedure RunDataCall(ACall,AAbort:TRpDataCall);
+   // Ends the call that runs, if any: the report is being closed from the
+   // progress event
+   procedure StopDataCall;
+   // Frees the helper thread (at the end of the report)
+   procedure EndDataCalls;
+   property OnDataWait:TRpDataWaitEvent read FOnDataWait write FOnDataWait;
+   property OnDataRead:TRpDataReadEvent read FOnDataRead write FOnDataRead;
   end;
 
   TRpDataLink=class(TDataLink)
@@ -713,6 +787,9 @@ implementation
 uses
 {$IFNDEF FPC}
  SqlTimSt,
+{$ENDIF}
+{$IFDEF RPDATACALLS}
+ SyncObjs,
 {$ENDIF}
 {$IFDEF USEBDE}
  rpeval,
@@ -1802,6 +1879,448 @@ constructor TRpDataInfoList.Create(rep:TComponent);
 begin
  inherited Create(TRpDataInfoItem);
  FReport:=rep;
+end;
+
+destructor TRpDataInfoList.Destroy;
+begin
+ EndDataCalls;
+ inherited Destroy;
+end;
+
+{$IFDEF RPDATACALLS}
+// Zeos has AbortOperation since the version 8
+{$IFDEF USEZEOS}
+{$IF DECLARED(ZEOS_MAJOR_VERSION) and (ZEOS_MAJOR_VERSION >= 8)}
+ {$DEFINE RPZEOSABORT}
+{$IFEND}
+{$ENDIF}
+
+const
+ // A call that ends before this (most of them) is waited without calling the
+ // progress event
+ DATACALL_QUIET=20;
+ // The progress event is called every so many milliseconds while it runs (the
+ // report limits what it shows)
+ DATACALL_STEP=50;
+ // A row that takes longer than this makes the next ones be read in the
+ // helper thread
+ SLOW_ROW=50;
+ SLOW_ROWS=200;
+
+type
+ // Runs one call at a time; it lives as long as the report runs, so the
+ // details opened again for each row of their master do not create threads
+ TRpDataCallThread=class(TThread)
+  private
+   FCall:TRpDataCall;
+   FStartCall,FCallDone:TEvent;
+   FError:TObject;
+  protected
+   procedure Execute;override;
+  public
+   constructor Create;
+   destructor Destroy;override;
+   procedure StartCall(ACall:TRpDataCall);
+   function WaitCall(millis:LongWord):Boolean;
+   // What the call raised, for the thread that waits
+   function TakeError:TObject;
+  end;
+
+constructor TRpDataCallThread.Create;
+begin
+ FStartCall:=TEvent.Create(nil,false,false,'');
+ FCallDone:=TEvent.Create(nil,false,false,'');
+ inherited Create(false);
+end;
+
+destructor TRpDataCallThread.Destroy;
+begin
+ Terminate;
+ FStartCall.SetEvent;
+ inherited Destroy;
+ FStartCall.Free;
+ FCallDone.Free;
+ FError.Free;
+end;
+
+procedure TRpDataCallThread.Execute;
+begin
+ while not Terminated do
+ begin
+  FStartCall.WaitFor($FFFFFFFF);
+  if Terminated then
+   break;
+  try
+   FCall;
+  except
+   FError:=TObject(AcquireExceptionObject);
+  end;
+  FCallDone.SetEvent;
+ end;
+end;
+
+procedure TRpDataCallThread.StartCall(ACall:TRpDataCall);
+begin
+ FCall:=ACall;
+ FStartCall.SetEvent;
+end;
+
+function TRpDataCallThread.WaitCall(millis:LongWord):Boolean;
+begin
+ Result:=FCallDone.WaitFor(millis)=wrSignaled;
+end;
+
+function TRpDataCallThread.TakeError:TObject;
+begin
+ Result:=FError;
+ FError:=nil;
+end;
+
+// A program for Unix made with Free Pascal has threads only when it uses
+// cthreads
+function ThreadsAvailable:Boolean;
+{$IFDEF FPC}
+{$IFDEF UNIX}
+var
+ manager:TThreadManager;
+{$ENDIF}
+{$ENDIF}
+begin
+ Result:=true;
+{$IFDEF FPC}
+{$IFDEF UNIX}
+ Result:=GetThreadManager(manager) and Assigned(manager.DoneManager);
+{$ENDIF}
+{$ENDIF}
+end;
+
+function DataCallTicks:Int64;
+begin
+{$IFDEF FPC}
+ Result:=GetTickCount64;
+{$ELSE}
+ Result:=TThread.GetTickCount;
+{$ENDIF}
+end;
+
+procedure TRpDataInfoList.RunDataCall(ACall,AAbort:TRpDataCall);
+var
+ callthread:TRpDataCallThread;
+ docancel:boolean;
+ callerror,eventerror:TObject;
+begin
+ // A call inside the progress event of another one can not use its connection
+ if FCallRunning then
+  Raise ERpOperationAborted.Create;
+ if (not Assigned(FOnDataWait)) or (not ThreadsAvailable) then
+ begin
+  ACall;
+  exit;
+ end;
+ if not Assigned(FCallThread) then
+  FCallThread:=TRpDataCallThread.Create;
+ callthread:=TRpDataCallThread(FCallThread);
+ docancel:=false;
+ eventerror:=nil;
+ FCallStopped:=false;
+ FCallAbort:=AAbort;
+ FCallRunning:=true;
+ callthread.StartCall(ACall);
+ if not callthread.WaitCall(DATACALL_QUIET) then
+ begin
+  repeat
+   if not docancel then
+   begin
+    try
+     FOnDataWait(Self,docancel);
+    except
+     // The call must end before anything else is done with its connection
+     eventerror:=TObject(AcquireExceptionObject);
+     docancel:=true;
+    end;
+   end;
+   // Closed from the event: StopDataCall waited for the end of the call
+   if FCallStopped then
+    break;
+   // Once is not enough: it does nothing between two steps of the query
+   if docancel then
+    AAbort;
+  until callthread.WaitCall(DATACALL_STEP);
+ end;
+ FCallRunning:=false;
+ callerror:=callthread.TakeError;
+ if Assigned(eventerror) then
+ begin
+  callerror.Free;
+  Raise eventerror;
+ end;
+ if docancel or FCallStopped then
+ begin
+  callerror.Free;
+  Raise ERpOperationAborted.Create;
+ end;
+ if Assigned(callerror) then
+  Raise callerror;
+end;
+
+procedure TRpDataInfoList.StopDataCall;
+begin
+ if (not FCallRunning) or FCallStopped then
+  exit;
+ repeat
+  FCallAbort;
+ until TRpDataCallThread(FCallThread).WaitCall(DATACALL_STEP);
+ FCallStopped:=true;
+end;
+
+procedure TRpDataInfoList.EndDataCalls;
+begin
+ StopDataCall;
+ // From the progress event of a call the thread is still needed
+ if not FCallRunning then
+  FreeAndNil(FCallThread);
+end;
+{$ELSE}
+procedure TRpDataInfoList.RunDataCall(ACall,AAbort:TRpDataCall);
+begin
+ ACall;
+end;
+
+procedure TRpDataInfoList.StopDataCall;
+begin
+end;
+
+procedure TRpDataInfoList.EndDataCalls;
+begin
+end;
+{$ENDIF}
+
+procedure TRpDatabaseInfoItem.AbortCalls;
+begin
+{$IFDEF RPDATACALLS}
+ try
+  case FDriver of
+   rpfiredac:
+    begin
+{$IFDEF FIREDAC}
+     if Assigned(FFDInternalConnection) and (FFDConnection=FFDInternalConnection) then
+      FFDInternalConnection.AbortJob(false);
+{$ENDIF}
+    end;
+   rpdatazeos:
+    begin
+{$IFDEF RPZEOSABORT}
+     if Assigned(FZInternalDatabase) and (FZConnection=FZInternalDatabase) and
+      FZInternalDatabase.Connected then
+      FZInternalDatabase.AbortOperation;
+{$ENDIF}
+    end;
+   rpdbHttp:
+    begin
+     if Assigned(FHttpDatabase) then
+     begin
+{$IFDEF MSWINDOWS}
+      if Assigned(RpDatasetDirectAbort) then
+       RpDatasetDirectAbort(FHttpDatabase);
+{$ENDIF}
+      FHttpDatabase.AbortRequest;
+     end;
+    end;
+  end;
+ except
+  // The query ended meanwhile, or the client library can not cut it: it is
+  // waited for
+ end;
+{$ENDIF}
+end;
+
+// The connection must be the one of the report: the one of the application may
+// be used by the application in this thread (a timer) while the query runs
+function TRpDataInfoItem.CanWaitInThread(baseinfo:TRpDatabaseInfoItem):Boolean;
+{$IFDEF RPZEOSABORT}
+var
+ protocol:string;
+{$ENDIF}
+begin
+ Result:=false;
+{$IFDEF RPDATACALLS}
+ case baseinfo.Driver of
+  rpfiredac:
+   begin
+{$IFDEF FIREDAC}
+    Result:=Assigned(baseinfo.FFDInternalConnection) and
+     (baseinfo.FFDConnection=baseinfo.FFDInternalConnection);
+{$ENDIF}
+   end;
+  rpdatazeos:
+   begin
+{$IFDEF RPZEOSABORT}
+    if Assigned(baseinfo.FZInternalDatabase) and
+     (baseinfo.FZConnection=baseinfo.FZInternalDatabase) then
+    begin
+     // The objects of ADO and OLE DB belong to the thread that made them
+     protocol:=LowerCase(Copy(baseinfo.FZConnection.Protocol,1,3));
+     Result:=(protocol<>'ado') and (protocol<>'ole');
+    end;
+{$ENDIF}
+   end;
+ end;
+{$ENDIF}
+end;
+
+// The detail queries that follow this dataset are opened again inside its Next:
+// 0 there is none, 1 they can run in the helper thread, 2 some can not
+function TRpDataInfoItem.DetailLinks:integer;
+var
+ i:integer;
+ list:TRpDataInfoList;
+ item:TRpDataInfoItem;
+begin
+ list:=TRpDataInfoList(Collection);
+ if FDetailLinksVersion<>list.FLinksVersion then
+ begin
+  FDetailLinks:=0;
+  for i:=0 to list.Count-1 do
+  begin
+   item:=list.Items[i];
+   if (item=Self) or (not Assigned(item.FMasterSource)) then
+    continue;
+   if item.FMasterSource.DataSet<>FDataset then
+    continue;
+   if item.FCanWait then
+   begin
+    if item.DetailLinks=2 then
+     FDetailLinks:=2;
+   end
+   else
+    // In memory: a filter of its rows
+    if not (item.FDataset is TRpMemDataSet) then
+     FDetailLinks:=2;
+   if FDetailLinks=2 then
+    break;
+   FDetailLinks:=1;
+  end;
+  FDetailLinksVersion:=list.FLinksVersion;
+ end;
+ Result:=FDetailLinks;
+end;
+
+function TRpDataInfoItem.RowMayWait:Boolean;
+{$IFDEF FIREDAC}
+var
+ query:TFDQuery;
+{$ENDIF}
+begin
+ case DetailLinks of
+  1:
+   Result:=true;
+  2:
+   Result:=false;
+  else
+  begin
+   Result:=FSlowRows>0;
+{$IFDEF FIREDAC}
+   if (not Result) and (FDataset is TFDQuery) then
+   begin
+    query:=TFDQuery(FDataset);
+    // The last row of the block that FireDAC has: Next brings another block
+    if (not query.SourceEOF) and Assigned(query.SourceView) then
+     Result:=query.RecNo>=query.SourceView.Rows.Count;
+   end;
+{$ENDIF}
+  end;
+ end;
+end;
+
+procedure TRpDataInfoItem.CallOpen;
+begin
+ FSQLInternalQuery.Active:=true;
+end;
+
+procedure TRpDataInfoItem.CallNext;
+{$IFDEF RPDATACALLS}
+var
+ started:Int64;
+{$ENDIF}
+begin
+{$IFDEF RPDATACALLS}
+ started:=DataCallTicks;
+ FDataset.Next;
+ if DataCallTicks-started>SLOW_ROW then
+  FSlowRows:=SLOW_ROWS
+ else
+  if FSlowRows>0 then
+   dec(FSlowRows);
+{$ELSE}
+ FDataset.Next;
+{$ENDIF}
+end;
+
+procedure TRpDataInfoItem.CallPrior;
+begin
+ FDataset.Prior;
+end;
+
+procedure TRpDataInfoItem.NextRecord;
+var
+ list:TRpDataInfoList;
+begin
+ list:=TRpDataInfoList(Collection);
+ if FCanWait and Assigned(list.FOnDataWait) and (FDataset=FSQLInternalQuery) then
+ begin
+  if RowMayWait then
+   list.RunDataCall(CallNext,TRpDatabaseInfoItem(FDBInfoList.ItemByName(FDatabaseAlias)).AbortCalls)
+  else
+   CallNext;
+ end
+ else
+  FDataset.Next;
+end;
+
+procedure TRpDataInfoItem.PriorRecord;
+var
+ list:TRpDataInfoList;
+begin
+ list:=TRpDataInfoList(Collection);
+ // The previous row is in memory, but the details follow it
+ if FCanWait and Assigned(list.FOnDataWait) and (FDataset=FSQLInternalQuery) and
+  (DetailLinks=1) then
+  list.RunDataCall(CallPrior,TRpDatabaseInfoItem(FDBInfoList.ItemByName(FDatabaseAlias)).AbortCalls)
+ else
+  FDataset.Prior;
+end;
+
+procedure TRpDataInfoItem.ReadRows(ACount:integer);
+var
+ list:TRpDataInfoList;
+begin
+ list:=TRpDataInfoList(Collection);
+ if Assigned(list.FOnDataRead) then
+  list.FOnDataRead(list,FAlias,ACount);
+end;
+
+function TRpDataInfoItem.MemoryRecordCount:integer;
+var
+ data:TDataset;
+begin
+ Result:=-1;
+ data:=FDataset;
+ if not Assigned(data) then
+  exit;
+ if not (data is TRpMemDataSet) then
+  exit;
+ if (not data.Active) or data.Filtered then
+  exit;
+ if Assigned(TRpMemDataSet(data).MasterSource) then
+  exit;
+{$IFNDEF FPC}
+{$IFNDEF USERPFDMEM}
+ // It brings its records in packets
+ if TRpMemDataSet(data).PacketRecords>=0 then
+  exit;
+{$ENDIF}
+{$ENDIF}
+ Result:=data.RecordCount;
 end;
 
 
@@ -4158,6 +4677,11 @@ begin
           TRpMemDataSet(FSQLInternalQuery), params);
         try
           LHttpDataset.Sql := SQLsentence;
+          if Assigned(TRpDataInfoList(Collection).OnDataWait) then
+          begin
+            LHttpDataset.RunCall := TRpDataInfoList(Collection).RunDataCall;
+            LHttpDataset.OnRows := ReadRows;
+          end;
           try
             LHttpDataset.Open;
           finally
@@ -4473,7 +4997,13 @@ begin
    end;
    if Assigned(FDataLink) then
     FDataLink.DoRecordChange;
-   FSQLInternalQuery.Active:=true;
+   inc(TRpDataInfoList(Collection).FLinksVersion);
+   FSlowRows:=0;
+   FCanWait:=CanWaitInThread(baseinfo);
+   if FCanWait and Assigned(TRpDataInfoList(Collection).FOnDataWait) then
+    TRpDataInfoList(Collection).RunDataCall(CallOpen,baseinfo.AbortCalls)
+   else
+    CallOpen;
 {$IFDEF USEBDE}
    if (FSQLInternalQuery is TTable) then
    begin
@@ -4517,7 +5047,8 @@ begin
    else
 {$ENDIF}*)
 //    Raise Exception.Create(Alias+':'+E.Message);
-    E.Message:=Alias+':'+E.Message;
+    if not (E is ERpOperationAborted) then
+     E.Message:=Alias+':'+E.Message;
     Raise;
 //    Raise Exception.Create(Alias+':'+E.Message+':'+E.ClassName);
   end;
@@ -4528,6 +5059,7 @@ end;
 
 procedure TRpDataInfoItem.DisConnect;
 begin
+ inc(TRpDataInfoList(Collection).FLinksVersion);
  if Assigned(FDataLink) then
  begin
   FDataLink.Free;
@@ -4555,6 +5087,20 @@ begin
   end;
   if FDataset=FSQLInternalQuery then
    FDataset.Active:=false;
+ end;
+end;
+
+procedure TRpDataInfoItem.DropQuery;
+begin
+ try
+  DisConnect;
+ except
+ end;
+ if FDataset=FSQLInternalQuery then
+  FDataset:=nil;
+ try
+  FreeAndNil(FSQLInternalQuery);
+ except
  end;
 end;
 

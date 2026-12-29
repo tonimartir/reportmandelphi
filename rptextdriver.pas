@@ -619,6 +619,9 @@ procedure TRpTextDriver.RepProgress(Sender:TRpBaseReport;var docancel:boolean);
 var
  astring:WideString;
 begin
+ // The standard output has only the calculation, as always
+ if Sender.ProgressStage<>rpProgressProcessing then
+  exit;
 {$I-}
 {$IFDEF USEVARIANTS}
  WriteLn(SRpRecordCount+' '+IntToStr(Sender.CurrentSubReportIndex)
@@ -1154,9 +1157,11 @@ begin
  adriver:=TRpTextDriver.Create;
  adriver.ForceDriverName:=rptypes.GetPrinterEscapeStyleDriver(metafile.Printerselect);
  adriver.NewDocument(metafile,1,false);
+ metafile.BeginDrawing;
  try
   for i:=frompage to topage do
   begin
+   metafile.DrawingProgress(i+1);
    for j:=0 to copies-1 do
    begin
     adriver.DrawPage(metafile.Pages[i]);
@@ -1171,9 +1176,11 @@ begin
   end;
   adriver.EndDocument;
  except
+  metafile.EndDrawing;
   adriver.AbortDocument;
   raise;
  end;
+ metafile.EndDrawing;
  Stream.CopyFrom(adriver.MemStream,adriver.MemStream.Size);
 // Stream.Write(adriver.MemStream.Memory^,adriver.MemStream.Size);
 end;

@@ -10,7 +10,45 @@ implementation
 
 uses
   SysUtils, Classes, IniFiles, WebReq, IdHTTPWebBrokerBridge, IdSocketHandle,
-  rpmdshfolder, rpdatainfo, rpwebmodule, rpwebserverconfigadmin, rpwebdbxadmin;
+  IdContext, IdCustomHTTPServer,
+  rpmdshfolder, rpdatainfo, rpwebmodule, rpwebpages, rpwebserverconfigadmin,
+  rpwebdbxadmin;
+
+type
+  // Knows the connection of the request that each thread answers
+  TRpWebBridge = class(TIdHTTPWebBrokerBridge)
+  protected
+    procedure DoCommandGet(AThread: TIdContext; ARequestInfo: TIdHTTPRequestInfo;
+      AResponseInfo: TIdHTTPResponseInfo); override;
+  end;
+
+threadvar
+  RequestContext: TIdContext;
+
+procedure TRpWebBridge.DoCommandGet(AThread: TIdContext;
+  ARequestInfo: TIdHTTPRequestInfo; AResponseInfo: TIdHTTPResponseInfo);
+begin
+  RequestContext := AThread;
+  try
+    inherited DoCommandGet(AThread, ARequestInfo, AResponseInfo);
+  finally
+    RequestContext := nil;
+  end;
+end;
+
+// The browser of the request closed the connection (rpwebpages asks it while a
+// report runs)
+function RequestClientGone: Boolean;
+begin
+  Result := False;
+  if RequestContext = nil then
+    Exit;
+  try
+    Result := not RequestContext.Connection.Connected;
+  except
+    Result := True;
+  end;
+end;
 
 function TryGetCmdLineValue(const ASwitchName: string; out AValue: string): Boolean;
 var
@@ -109,7 +147,7 @@ end;
 
 procedure RunSelfHosted;
 var
-  LServer: TIdHTTPWebBrokerBridge;
+  LServer: TRpWebBridge;
   LPort: Integer;
   LBindAddress: string;
   LBinding: TIdSocketHandle;
@@ -131,7 +169,8 @@ begin
 
   WebRequestHandler.WebModuleClass := Trepwebmod;
 
-  LServer := TIdHTTPWebBrokerBridge.Create(nil);
+  RpWebClientGone := RequestClientGone;
+  LServer := TRpWebBridge.Create(nil);
   try
     LServer.DefaultPort := LPort;
     if Length(Trim(LBindAddress)) > 0 then

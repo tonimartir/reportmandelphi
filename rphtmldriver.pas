@@ -528,6 +528,7 @@ begin
  objid:=0;
  for p:=0 to metafile.CurrentPageCount -1 do
  begin
+  metafile.DrawingProgress(p+1);
   page:=metafile.Pages[p];
   if page.ObjectCount>0 then
   begin
@@ -638,7 +639,7 @@ function ExportMetafileToHtml (metafile:TRpMetafileReport; caption,filename:stri
  showprogress,allpages:boolean; frompage,topage:integer):boolean;
 var
  i:integer;
- oldext,nfilename:String;
+ oldext:String;
  astream:TMemoryStream;
 begin
  if allpages then
@@ -656,35 +657,65 @@ begin
    topage:=metafile.CurrentPageCount-1;
  end;
  oldext:=ExtractFileExt(filename);
- for i:=frompage to topage do
- begin
-  astream:=TMemoryStream.Create;
-  try
-   ExportPageToHtml(metafile,metafile.Pages[i],i,astream,caption,filename);
-   nfilename:=ChangeFileExt(filename,'');
-   nfilename:=nfilename+IntToStr(i);
-   nfilename:=ChangeFileExt(nfilename,oldext);
-   astream.Seek(0,soFromBeginning);
-   astream.SaveToFile(nfilename);
-  finally
-   astream.free;
+ i:=frompage;
+ metafile.BeginDrawing;
+ try
+  while i<=topage do
+  begin
+   metafile.DrawingProgress(i+1);
+   astream:=TMemoryStream.Create;
+   try
+    ExportPageToHtml(metafile,metafile.Pages[i],i,astream,caption,filename);
+    astream.Seek(0,soFromBeginning);
+    astream.SaveToFile(RpPageFileName(filename,oldext,i));
+   finally
+    astream.free;
+   end;
+   inc(i);
+  end;
+ except
+  // Stopped: the pages already written are not the whole report
+  on E:ERpOperationAborted do
+  begin
+   metafile.EndDrawing;
+   while i>frompage do
+   begin
+    dec(i);
+    SysUtils.DeleteFile(RpPageFileName(filename,oldext,i));
+   end;
+   Raise;
+  end;
+  else
+  begin
+   metafile.EndDrawing;
+   Raise;
   end;
  end;
+ metafile.EndDrawing;
  Result:=true;
 end;
 
 function ExportMetafileToHtmlSingle (metafile:TRpMetafileReport; caption,filename:string):boolean;
 var
- oldext:String;
  astream:TFileStream;
 begin
  metafile.RequestPage(MAX_PAGECOUNT);
- oldext:=ExtractFileExt(filename);
  astream:=TFileStream.Create(filename,fmCreate);
  try
-  ExportPagesToHtml(metafile,astream,caption,filename);
- finally
-  astream.free;
+  metafile.BeginDrawing;
+  try
+   ExportPagesToHtml(metafile,astream,caption,filename);
+  finally
+   metafile.EndDrawing;
+   astream.free;
+  end;
+ except
+  // Stopped: half a file is not left
+  on E:ERpOperationAborted do
+  begin
+   SysUtils.DeleteFile(filename);
+   Raise;
+  end;
  end;
  Result:=true;
 end;

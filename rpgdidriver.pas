@@ -106,6 +106,9 @@ type
     procedure FormShow(Sender: TObject);
   private
     { Private declarations }
+{$IFNDEF FORWEBAX}
+    oldmilis: integer;
+{$ENDIF}
     allpages, collate: boolean;
     frompage, topage, copies: integer;
     devicefonts: boolean;
@@ -114,6 +117,11 @@ type
     MetaBitmap: TBitmap;
     bitresx, bitresy: integer;
     bitmono: boolean;
+    // The user stopped it: it is not an error
+    aborted: boolean;
+    procedure KeepError(E: Exception);
+    procedure RaiseError;
+    procedure ShowPage(page, pagecount: integer);
     procedure AppIdle(Sender: TObject; var done: boolean);
     procedure AppIdleBitmap(Sender: TObject; var done: boolean);
 {$IFNDEF FORWEBAX}
@@ -139,6 +147,7 @@ type
     report: TRpReport;
 {$ENDIF}
     nobegindoc: boolean;
+    destructor Destroy; override;
   end;
 
   TRpGDIDriver = class(TRpPrintDriver)
@@ -2614,6 +2623,7 @@ var
   totalcount: integer;
   duplexactive: boolean;
   pagespercopy: integer;
+  pagecount: integer;
   pagemargins: TRect;
   offset: TPoint;
   istextonly: boolean;
@@ -2772,6 +2782,10 @@ begin
         if topage > metafile.CurrentPageCount - 1 then
           topage := metafile.CurrentPageCount - 1;
       end;
+      // The total is said when every page is calculated before printing begins
+      pagecount := -1;
+      if metafile.Finished then
+        pagecount := metafile.CurrentPageCount;
       if metafile.OpenDrawerBefore then
         SendControlCodeToPrinter(AnsiString(GetPrinterRawOp(printerindex,
           rawopopendrawer)));
@@ -2818,20 +2832,12 @@ begin
                   begin
                     // Get the time
                     mmfirst := TimeGetTime;
-                    aform.LRecordCount.Caption := SRpPage + ':' +
-                      IntToStr(i + 1) + ' - ' + SRpItem + ':' + IntToStr(j + 1);
-                    Application.ProcessMessages;
-                    if aform.cancelled then
-                      Raise Exception.Create(SRpOperationAborted);
+                    aform.ShowPage(i + 1, pagecount);
                   end;
                 end;
               end;
               if assigned(aform) then
-              begin
-                Application.ProcessMessages;
-                if aform.cancelled then
-                  Raise Exception.Create(SRpOperationAborted);
-              end;
+                aform.ShowPage(i + 1, pagecount);
             end;
           end;
           // Collate + duplex only: when this collated copy has an odd number
@@ -2913,8 +2919,7 @@ begin
       dia.nobegindoc := nobegindoc;
       Application.OnIdle := dia.AppIdle;
       dia.showmodal;
-      if dia.errorproces then
-        Raise Exception.Create(dia.ErrorMessage);
+      dia.RaiseError;
       Result := Not dia.cancelled;
     finally
       Application.OnIdle := dia.oldonidle;
@@ -3048,11 +3053,7 @@ begin
                 begin
                   // Get the time
                   mmfirst := TimeGetTime;
-                  aform.LRecordCount.Caption := SRpPage + ':' + IntToStr(i + 1)
-                    + ' - ' + SRpItem + ':' + IntToStr(j + 1);
-                  Application.ProcessMessages;
-                  if aform.cancelled then
-                    Raise Exception.Create(SRpOperationAborted);
+                  aform.ShowPage(i + 1, metafile.CurrentPageCount);
                 end;
               end;
             end;
@@ -3068,7 +3069,7 @@ begin
           begin
             Application.ProcessMessages;
             if aform.cancelled then
-              Raise Exception.Create(SRpOperationAborted);
+              Raise ERpOperationAborted.Create;
           end;
         finally
           ameta.free;
@@ -3105,8 +3106,7 @@ begin
       Application.OnIdle := dia.AppIdleBitmap;
       dia.showmodal;
       Result := dia.MetaBitmap;
-      if dia.errorproces then
-        Raise Exception.Create(dia.ErrorMessage);
+      dia.RaiseError;
     finally
       Application.OnIdle := dia.oldonidle;
     end;
@@ -3153,10 +3153,7 @@ begin
       collate, devicefonts, printerindex, nobegindoc);
   except
     On E: Exception do
-    begin
-      ErrorMessage := E.Message;
-      errorproces := true;
-    end;
+      KeepError(E);
   end;
   close;
 end;
@@ -3173,10 +3170,7 @@ begin
     MetaBitmap := DoMetafileToBitmap(metafile, Self, bitmono, bitresx, bitresy);
   except
     on E: Exception do
-    begin
-      errorproces := true;
-      ErrorMessage := E.Message;
-    end;
+      KeepError(E);
   end;
   close;
 end;
@@ -3184,6 +3178,34 @@ end;
 procedure TFRpVCLProgress.BCancelClick(Sender: TObject);
 begin
   cancelled := true;
+  BCancel.Enabled := false;
+  LRecordCount.Caption := TranslateStr(2095, 'Stopping...');
+end;
+
+procedure TFRpVCLProgress.KeepError(E: Exception);
+begin
+  errorproces := true;
+  aborted := E is ERpOperationAborted;
+  ErrorMessage := E.Message;
+end;
+
+procedure TFRpVCLProgress.RaiseError;
+begin
+  if not errorproces then
+    exit;
+  if aborted then
+    Raise ERpOperationAborted.Create;
+  Raise Exception.Create(ErrorMessage);
+end;
+
+// The page that is being printed or drawn
+procedure TFRpVCLProgress.ShowPage(page, pagecount: integer);
+begin
+  if not cancelled then
+    LRecordCount.Caption := RpPrintingText(page, pagecount);
+  Application.ProcessMessages;
+  if cancelled then
+    Raise ERpOperationAborted.Create;
 end;
 
 {$IFNDEF FORWEBAX}
@@ -3225,8 +3247,7 @@ begin
       try
         Application.OnIdle := dia.AppIdlePrintPDF;
         dia.showmodal;
-        if dia.errorproces then
-          Raise Exception.Create(dia.ErrorMessage);
+        dia.RaiseError;
       finally
         Application.OnIdle := oldonidle;
       end;
@@ -3323,7 +3344,8 @@ var
 begin
   if Not assigned(LRecordCount) then
     exit;
-  if Sender.ProgressToStdOut then
+  // In the standard output, only the calculation
+  if Sender.ProgressToStdOut and (Sender.ProgressStage = rpProgressProcessing) then
   begin
     astring := SRpRecordCount + ' ' + IntToStr(Sender.CurrentSubReportIndex) +
       ':' + SRpPage + ':' + FormatFloat('#########,####', Sender.PageNum) + '-'
@@ -3349,12 +3371,9 @@ begin
 {$I+}
     end;
   end;
-  LRecordCount.Caption := IntToStr(Sender.CurrentSubReportIndex) + ':' + SRpPage
-    + ':' + FormatFloat('#########,####', Sender.PageNum + 1) + '-' +
-    FormatFloat('#########,####', Sender.RecordCount + 1);
-  if Sender.LastPage then
-    LRecordCount.Caption := format('%-20.20s', [SRpPage]) +
-      FormatFloat('0000000000', Sender.PageNum + 1);
+  if not cancelled then
+    if Length(Sender.ProgressText) > 0 then
+      LRecordCount.Caption := Sender.ProgressText;
   Application.ProcessMessages;
   if cancelled then
     docancel := true;
@@ -3439,10 +3458,7 @@ begin
     end;
   except
     On E: Exception do
-    begin
-      ErrorMessage := E.Message;
-      errorproces := true;
-    end;
+      KeepError(E);
   end;
   close;
 end;
@@ -3460,8 +3476,7 @@ begin
       Application.OnIdle := dia.AppIdleReport;
       dia.noenddoc := noenddoc;
       dia.showmodal;
-      if dia.errorproces then
-        Raise Exception.Create(dia.ErrorMessage);
+      dia.RaiseError;
       Result := Not dia.cancelled;
     finally
       Application.OnIdle := dia.oldonidle;
@@ -3485,8 +3500,7 @@ begin
       dia.usepdfdriver := true;
       dia.noenddoc := noenddoc;
       dia.showmodal;
-      if dia.errorproces then
-        Raise Exception.Create(dia.ErrorMessage);
+      dia.RaiseError;
       Result := Not dia.cancelled;
     finally
       Application.OnIdle := dia.oldonidle;
@@ -3528,10 +3542,7 @@ begin
     end;
   except
     On E: Exception do
-    begin
-      ErrorMessage := E.Message;
-      errorproces := true;
-    end;
+      KeepError(E);
   end;
   close;
 end;
@@ -3579,10 +3590,7 @@ begin
       end;
     except
       On E: Exception do
-      begin
-        ErrorMessage := E.Message;
-        errorproces := true;
-      end;
+        KeepError(E);
     end;
   finally
     SetPrinterConfig(pconfig);
@@ -3625,10 +3633,7 @@ begin
     end;
   except
     On E: Exception do
-    begin
-      ErrorMessage := E.Message;
-      errorproces := true;
-    end;
+      KeepError(E);
   end;
   close;
 end;
@@ -3745,8 +3750,7 @@ begin
           else
             Application.OnIdle := dia.AppIdlePrintRange;
           dia.showmodal;
-          if dia.errorproces then
-            Raise Exception.Create(dia.ErrorMessage);
+          dia.RaiseError;
         finally
           Application.OnIdle := oldonidle;
         end;
@@ -3817,6 +3821,24 @@ begin
     EFrom.Text := IntToStr(frompage);
     ETo.Text := IntToStr(topage);
   end;
+{$IFNDEF FORWEBAX}
+  // The window lives with the events of the progress
+  if Assigned(report) and (oldmilis = 0) then
+  begin
+    oldmilis := report.MilisProgres;
+    if oldmilis > WINDOW_PROGRESS then
+      report.MilisProgres := WINDOW_PROGRESS;
+  end;
+{$ENDIF}
+end;
+
+destructor TFRpVCLProgress.Destroy;
+begin
+{$IFNDEF FORWEBAX}
+  if Assigned(report) and (oldmilis <> 0) then
+    report.MilisProgres := oldmilis;
+{$ENDIF}
+  inherited Destroy;
 end;
 
 procedure TRpGDIDriver.GraphicExtent(Stream: TMemoryStream; var extent: TPoint;

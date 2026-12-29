@@ -74,6 +74,9 @@ type
  end;
 
 const
+ // Milliseconds between two events of the progress of a report that a window
+ // shows: it processes its messages in them (TRpBaseReport.MilisProgres)
+ WINDOW_PROGRESS=100;
  REP_C_WHEELINC=5;
  REP_C_WHEELSCALE=4;
  LINE_FEED=#13+#10;
@@ -291,6 +294,19 @@ type
 
  TBitmapResizeEvent=procedure (awidth,aheight:integer;var scale:double) of object;
 
+ // What a report is doing: opening its queries, reading an answer to memory
+ // (the Agent), calculating pages, drawing pages already calculated, or
+ // closing the document
+ TRpProgressStage=(rpProgressOpening,rpProgressReading,rpProgressProcessing,
+  rpProgressRendering,rpProgressFinishing);
+
+ // The user stopped the calculation, the printing or the export of a report. An
+ // EAbort: stopping is not an error, the applications show no message
+ ERpOperationAborted=class(EAbort)
+  public
+   constructor Create;
+  end;
+
  TRpReportException=class(Exception)
   private
    FComponent:TComponent;
@@ -367,6 +383,17 @@ function VarIsNumber(avar:Variant):Boolean;
 function VarIsInteger(avar:Variant):Boolean;
 function VarIsBoolean(avar:Variant):Boolean;
 function IsRedColor(Color:Integer):Boolean;
+// The progress of a report as a text for the user, in his language: "Opening
+// ARTIC...", "Processing record 3,200 in ARTIC - Page 41", "Drawing page 12 of
+// 87". What is not known (-1) is not said: reccount, the records of the dataset,
+// and pagecount, the pages of the report
+function RpProgressText(stage:TRpProgressStage;const dataset:widestring;
+ recnum,reccount,page,pagecount:integer):widestring;
+function RpProgressNumber(value:integer):widestring;
+// "Printing page 12 of 87"; without a total (-1), "Page 12"
+function RpPrintingText(page,pagecount:integer):widestring;
+// The file of a page of an export of one file per page: name12.html
+function RpPageFileName(const filename,extension:string;index:integer):string;
 // Compares 2 streams and returns true if they are equal
 function StreamCompare(Stream1:TStream;Stream2:TStream):Boolean;
 function IsCompressed(astream:TMemoryStream):Boolean;
@@ -739,6 +766,70 @@ begin
  Result:=(Vartype(avar) in [varBoolean]);
 end;
 
+
+function RpProgressNumber(value:integer):widestring;
+begin
+ Result:=FormatFloat('#,##0',value);
+end;
+
+function RpProgressText(stage:TRpProgressStage;const dataset:widestring;
+ recnum,reccount,page,pagecount:integer):widestring;
+begin
+ Result:='';
+ case stage of
+  rpProgressOpening:
+   if Length(dataset)>0 then
+    Result:=WideFormat(TranslateStr(2085,'Opening %s...'),[dataset])
+   else
+    Result:=TranslateStr(2086,'Opening the data...');
+  rpProgressReading:
+   Result:=WideFormat(TranslateStr(2087,'Reading %s: %s records'),
+    [dataset,RpProgressNumber(recnum)]);
+  rpProgressRendering:
+   if pagecount>0 then
+    Result:=WideFormat(TranslateStr(2091,'Drawing page %s of %s'),
+     [RpProgressNumber(page),RpProgressNumber(pagecount)]);
+  rpProgressFinishing:
+   Result:=TranslateStr(2093,'Finishing the document...');
+  else
+   if (recnum>0) and (Length(dataset)>0) then
+   begin
+    if reccount>=recnum then
+     Result:=WideFormat(TranslateStr(2088,'Processing record %s of %s in %s'),
+      [RpProgressNumber(recnum),RpProgressNumber(reccount),dataset])
+    else
+     Result:=WideFormat(TranslateStr(2089,'Processing record %s in %s'),
+      [RpProgressNumber(recnum),dataset]);
+    if page>0 then
+     Result:=Result+' - ';
+   end;
+ end;
+ // While they are calculated the total is not known
+ if (page>0) and ((stage=rpProgressProcessing) or
+  ((stage=rpProgressRendering) and (pagecount<1))) then
+  Result:=Result+WideFormat(TranslateStr(2090,'Page %s'),[RpProgressNumber(page)]);
+ if Length(Result)<1 then
+  Result:=TranslateStr(2084,'Calculating the report...');
+end;
+
+function RpPrintingText(page,pagecount:integer):widestring;
+begin
+ if pagecount>0 then
+  Result:=WideFormat(TranslateStr(2092,'Printing page %s of %s'),
+   [RpProgressNumber(page),RpProgressNumber(pagecount)])
+ else
+  Result:=WideFormat(TranslateStr(2090,'Page %s'),[RpProgressNumber(page)]);
+end;
+
+function RpPageFileName(const filename,extension:string;index:integer):string;
+begin
+ Result:=ChangeFileExt(ChangeFileExt(filename,'')+IntToStr(index),extension);
+end;
+
+constructor ERpOperationAborted.Create;
+begin
+ inherited Create(SRpOperationAborted);
+end;
 
 constructor TRpReportException.Create(AMessage:String;compo:TComponent;
  apropname:string);

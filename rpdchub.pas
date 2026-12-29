@@ -181,6 +181,9 @@ type
                       Dataset: TClientDataSet;
                       TimeoutSec: Integer = 600);
 
+    // Ends the Execute that runs in another thread: it raises there
+    procedure AbortCurrent;
+
     procedure Close;
 
     function GetConnectionMode: TRpDcConnectionMode;
@@ -658,6 +661,21 @@ begin
   FStateLock.Acquire;
   try
     FCurrentError := Msg;
+    FCurrentSuccess := False;
+  finally
+    FStateLock.Release;
+  end;
+  FCurrentDone.SetEvent;
+end;
+
+procedure TRpDcHubClient.AbortCurrent;
+begin
+  FStateLock.Acquire;
+  try
+    // What still comes of that query is not of the next one
+    FCurrentRequestId := '';
+    FBinaryLaneRequestId := '';
+    FCurrentError := 'Operation aborted';
     FCurrentSuccess := False;
   finally
     FStateLock.Release;

@@ -21,7 +21,7 @@ interface
 
 uses
 {$IFDEF FPC}
-  SysUtils, Classes, DB, StrUtils, Variants, rpioutilsfpc,
+  SysUtils, Classes, SyncObjs, DB, StrUtils, Variants, rpioutilsfpc,
   rphttpclientfpc, rpjsonfpc, DateUtils, rpsysutilsfpc, rpnetencodingfpc,
   Generics.Collections,
   rpdataset,
@@ -29,7 +29,7 @@ uses
   rptypes, rpmdconsts, rpauthmanager, rpreportdesignercontracts,
   rpaireportcontracts;
 {$ELSE}
-  SysUtils, Classes, DB, StrUtils, Variants, System.IOUtils,
+  SysUtils, Classes, SyncObjs, DB, StrUtils, Variants, System.IOUtils,
 {$IFDEF FIREDAC}
   System.Net.HttpClient, System.Net.HttpClientComponent, System.Net.URLClient,
 {$ELSE}
@@ -120,6 +120,14 @@ type
     AResultJson: TJSONObject; const AErrorMessage: string) of object;
   TRpExpressionStreamCancelEvent = function(Sender: TObject): Boolean of object;
 
+  // A call that may wait a long time for the database, or what cuts it from
+  // another thread
+  TRpDataCall = procedure of object;
+  // Runs a call that may wait: TRpDataInfoList.RunDataCall
+  TRpDataRunCall = procedure(ACall, AAbort: TRpDataCall) of object;
+  // The rows of an answer copied so far
+  TRpDataRowsEvent = procedure(ACount: Integer) of object;
+
   { TRpDatabaseHttp }
   TRpDatabaseHttp = class(TObject)
   private
@@ -135,6 +143,15 @@ type
     FConnected: Boolean;
     FInlineConfigJson: string;
     FConnectionName: string;
+    // The request that AbortRequest cuts, while StoppableRequest runs it
+    FAbortLock: TCriticalSection;
+    FStoppable: Boolean;
+    FRunningRequest: TComponent;
+    procedure SetRunningRequest(AValue: TComponent);
+{$IFDEF FIREDAC}
+    function StoppablePost(AClient: TNetHTTPClient; const AUrl: string;
+      ASource, AResponse: TStream): IHTTPResponse;
+{$ENDIF}
     procedure SetConnected(Value: Boolean);
     // An Agent request refused (403) without API key nor session: the
     // database is not one of the examples, which need neither
@@ -146,6 +163,7 @@ type
     // same line once): RpHubDatabaseLine
     class function GetHubDatabases(const AApiKey: string; AList: TStrings): Boolean;
     constructor Create;
+    destructor Destroy; override;
     function TestConnection: Boolean;
     property ApiKey: string read FApiKey write FApiKey;
     property Token: string read FToken write FToken;
@@ -247,6 +265,12 @@ type
     function InternalRequest(const AAction: string; const RequestBody: TJSONObject; ResponseStream: TStream): Boolean; overload;
     function InternalRequest(const AAction: string; const RequestBody: TJSONObject;
       ResponseStream: TStream; ATimeoutMs: Integer): Boolean; overload;
+    // InternalRequest, that AbortRequest can cut from another thread: the
+    // request fails there. AbortRequest does nothing when there is none, so
+    // who stops calls it again until the request ends
+    function StoppableRequest(const AAction: string; const RequestBody: TJSONObject;
+      ResponseStream: TStream): Boolean;
+    procedure AbortRequest;
     function InternalGetRequest(const AAction: string; ResponseStream: TStream): Boolean; overload;
     // The same with the HTTP status of the answer
     function InternalGetRequest(const AAction: string; ResponseStream: TStream;
@@ -259,7 +283,18 @@ type
     FSql: string;
     FDataset: TRpMemDataSet;
     FParams: TRpParamList;
+    FRunCall: TRpDataRunCall;
+    FOnRows: TRpDataRowsEvent;
+    FRequestBody: TJSONObject;
+    FResponseJson: TJSONObject;
+    FRequestDone: Boolean;
     function CreateParameterObject(AParam: TRpParam): TJSONObject;
+    procedure RequestRows;
+{$IFDEF MSWINDOWS}
+    procedure RequestDirect;
+    procedure AbortDirect;
+{$ENDIF}
+    procedure Run(ACall, AAbort: TRpDataCall);
   public
     class function CreateForQuery(ADatabase: TRpDatabaseHttp;
       ADataset: TRpMemDataSet; AParams: TRpParamList = nil): TRpDatasetHttp; static;
@@ -273,6 +308,10 @@ type
     // TObject and as-casts back to the concrete TRpDatasetHttp).
     property Params: TRpParamList read FParams;
     property Database: TRpDatabaseHttp read FDatabase;
+    // Runs the calls that wait for the Agent (nil, here); the dataset is
+    // filled by the caller of Open in any case
+    property RunCall: TRpDataRunCall read FRunCall write FRunCall;
+    property OnRows: TRpDataRowsEvent read FOnRows write FOnRows;
   end;
 
 {$IFDEF MSWINDOWS}
@@ -287,6 +326,10 @@ var
   // installs this; otherwise SetConnected behaves exactly as before
   // and Reportman runs in HTTP-only mode.
   RpDcDatabaseConnectHook: TRpDcDatabaseConnectFunc = nil;
+
+  // Optional hook that cuts, from another thread, the query that
+  // RpDatasetDirectTry runs for a TRpDatabaseHttp.
+  RpDatasetDirectAbort: procedure(ADatabaseHttp: TObject) = nil;
 {$ENDIF}
 
 type
@@ -374,13 +417,6 @@ function RpAnalyzeSchemaRequestJson(AConfig: TRpApiDatabaseConfig;
   const AApiKey, AUserLanguage: string): TJSONObject;
 
 implementation
-
-uses
-{$IFDEF FPC}
-  SyncObjs;
-{$ELSE}
-  System.SyncObjs;
-{$ENDIF}
 
 const
   MODIFY_REPORT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -971,7 +1007,101 @@ begin
   FInstallId := TRpAuthManager.Instance.InstallId;
   ;
   FAITier := 'Standard';
+  FAbortLock := TCriticalSection.Create;
 end;
+
+destructor TRpDatabaseHttp.Destroy;
+begin
+  FAbortLock.Free;
+  inherited Destroy;
+end;
+
+function TRpDatabaseHttp.StoppableRequest(const AAction: string;
+  const RequestBody: TJSONObject; ResponseStream: TStream): Boolean;
+begin
+  FStoppable := True;
+  try
+    Result := InternalRequest(AAction, RequestBody, ResponseStream);
+  finally
+    FStoppable := False;
+  end;
+end;
+
+procedure TRpDatabaseHttp.SetRunningRequest(AValue: TComponent);
+begin
+  FAbortLock.Enter;
+  try
+    FRunningRequest := AValue;
+  finally
+    FAbortLock.Leave;
+  end;
+end;
+
+{$IFDEF FIREDAC}
+{$IFDEF FPC}
+function TRpDatabaseHttp.StoppablePost(AClient: TNetHTTPClient; const AUrl: string;
+  ASource, AResponse: TStream): IHTTPResponse;
+begin
+  SetRunningRequest(AClient);
+  try
+    Result := AClient.Post(AUrl, ASource, AResponse);
+  finally
+    SetRunningRequest(nil);
+  end;
+end;
+{$ELSE}
+{$IF CompilerVersion >= 35.0}
+function TRpDatabaseHttp.StoppablePost(AClient: TNetHTTPClient; const AUrl: string;
+  ASource, AResponse: TStream): IHTTPResponse;
+var
+  LRequest: TNetHTTPRequest;
+begin
+  LRequest := TNetHTTPRequest.Create(nil);
+  try
+    LRequest.Client := AClient;
+    SetRunningRequest(LRequest);
+    try
+      Result := LRequest.Post(AUrl, ASource, AResponse);
+    finally
+      SetRunningRequest(nil);
+    end;
+  finally
+    LRequest.Free;
+  end;
+end;
+{$ELSE}
+// TNetHTTPRequest.Cancel came with Delphi 11: before, the request ends when
+// the Agent answers
+function TRpDatabaseHttp.StoppablePost(AClient: TNetHTTPClient; const AUrl: string;
+  ASource, AResponse: TStream): IHTTPResponse;
+begin
+  Result := AClient.Post(AUrl, ASource, AResponse);
+end;
+{$IFEND}
+{$ENDIF}
+{$ENDIF}
+
+procedure TRpDatabaseHttp.AbortRequest;
+begin
+  FAbortLock.Enter;
+  try
+{$IFDEF FIREDAC}
+    if FRunningRequest <> nil then
+    begin
+{$IFDEF FPC}
+      TNetHTTPClient(FRunningRequest).Abort;
+{$ELSE}
+{$IF CompilerVersion >= 35.0}
+      TNetHTTPRequest(FRunningRequest).Cancel;
+{$IFEND}
+{$ENDIF}
+    end;
+{$ENDIF}
+  finally
+    FAbortLock.Leave;
+  end;
+end;
+
 procedure TRpDatabaseHttp.SetConnected(Value: Boolean);
 {$IFDEF MSWINDOWS}
 var
@@ -1944,7 +2074,10 @@ begin
       LUrl := LUrl + AAction;
       TRpAuthManager.Instance.Log('HTTP Request: POST ' + LUrl);
       LStartedAt := Now;
-      LResponse := LHttpClient.Post(LUrl, LSourceStream, ResponseStream);
+      if FStoppable then
+        LResponse := StoppablePost(LHttpClient, LUrl, LSourceStream, ResponseStream)
+      else
+        LResponse := LHttpClient.Post(LUrl, LSourceStream, ResponseStream);
       TRpAuthManager.Instance.Log('HTTP Response Status: ' + IntToStr(LResponse.StatusCode) +
         ' (' + IntToStr(MilliSecondsBetween(Now, LStartedAt)) + ' ms)');
       
@@ -2120,6 +2253,56 @@ destructor TRpDatasetHttp.Destroy;
 begin
   inherited Destroy;
 end;
+procedure TRpDatasetHttp.Run(ACall, AAbort: TRpDataCall);
+begin
+  if Assigned(FRunCall) then
+    FRunCall(ACall, AAbort)
+  else
+    ACall;
+end;
+
+procedure TRpDatasetHttp.RequestRows;
+var
+  LResponse: TMemoryStream;
+  LBuffer: TBytes;
+begin
+  LResponse := TMemoryStream.Create;
+  try
+    FRequestDone := FDatabase.StoppableRequest('api/agent/execute', FRequestBody, LResponse);
+    if not FRequestDone then
+      Exit;
+    LResponse.Position := 0;
+    SetLength(LBuffer, LResponse.Size);
+    if LResponse.Size > 0 then
+      LResponse.Read(LBuffer[0], LResponse.Size);
+    FResponseJson := TJSONObject.ParseJSONValue(TEncoding.UTF8.GetString(LBuffer)) as TJSONObject;
+  finally
+    LResponse.Free;
+  end;
+end;
+
+{$IFDEF MSWINDOWS}
+procedure TRpDatasetHttp.RequestDirect;
+begin
+  try
+    FRequestDone := RpDatasetDirectTry(FDatabase, FSql, FParams, FDataset);
+  except
+    on E: Exception do
+    begin
+      FRequestDone := False;
+      TRpAuthManager.Instance.Log('Direct channel handler failed: ' +
+                                  E.ClassName + ': ' + E.Message);
+    end;
+  end;
+end;
+
+procedure TRpDatasetHttp.AbortDirect;
+begin
+  if Assigned(RpDatasetDirectAbort) then
+    RpDatasetDirectAbort(FDatabase);
+end;
+{$ENDIF}
+
 procedure TRpDatasetHttp.Open;
 var
   ColType, ColName: string;
@@ -2127,16 +2310,13 @@ var
   Field: TField;
   RowData: TJSONArray;
   Val: TJSONValue;
-  Buffer: TBytes;
   RequestBody: TJSONObject;
   Parameters: TJSONArray;
-  ResponseStream: TMemoryStream;
   ResponseJson: TJSONObject;
   Columns, Rows: TJSONArray;
   I, J: Integer;
   ColObj: TJSONObject;
   LData: TJSONObject;
-  jsonString: String;
   LFloatValue: Double;
   LDateTimeValue: TDateTime;
   LBlobBytes: TBytes;
@@ -2162,14 +2342,9 @@ begin
   // never propagates - the user just sees the slower HTTP path.
   if Assigned(RpDatasetDirectTry) then
   begin
-    try
-      if RpDatasetDirectTry(FDatabase, FSql, FParams, FDataset) then
-        Exit;
-    except
-      on E: Exception do
-        TRpAuthManager.Instance.Log('Direct channel handler failed: ' +
-                                    E.ClassName + ': ' + E.Message);
-    end;
+    Run(RequestDirect, AbortDirect);
+    if FRequestDone then
+      Exit;
   end;
 {$ENDIF}
 
@@ -2188,16 +2363,14 @@ begin
       end;
     end;
     RequestBody.AddPair('parameters', Parameters);
-    ResponseStream := TMemoryStream.Create;
+    FRequestBody := RequestBody;
+    FResponseJson := nil;
     try
-      if FDatabase.InternalRequest('api/agent/execute', RequestBody, ResponseStream) then
+      Run(RequestRows, FDatabase.AbortRequest);
+      if FRequestDone then
       begin
-        ResponseStream.Position := 0;
-        SetLength(Buffer, ResponseStream.Size);
-        if ResponseStream.Size > 0 then
-          ResponseStream.Read(Buffer[0], ResponseStream.Size);
-        jsonString:=TEncoding.UTF8.GetString(Buffer);
-        ResponseJson := TJSONObject.ParseJSONValue(jsonString) as TJSONObject;
+        ResponseJson := FResponseJson;
+        FResponseJson := nil;
       try
         if ResponseJson = nil then
           raise Exception.Create('Invalid JSON response from Hub');
@@ -2257,6 +2430,8 @@ begin
         // Populate rows
         for I := 0 to Rows.Count - 1 do
         begin
+          if Assigned(FOnRows) and (I > 0) and (I mod 500 = 0) then
+            FOnRows(I);
           FDataset.Append;
           RowData := Rows.Items[I] as TJSONArray;
           for J := 0 to Columns.Count - 1 do
@@ -2341,7 +2516,9 @@ begin
       end;
     end;
     finally
-      ResponseStream.Free;
+      // A request stopped once its answer had come
+      FreeAndNil(FResponseJson);
+      FRequestBody := nil;
     end;
   finally
     RequestBody.Free;

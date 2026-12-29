@@ -115,7 +115,7 @@ rpgdidriver.OrientationSelection(report.PageOrientation);
  begin
   prcontrol:=TRpPreviewControl.Create(nil);
   try
-   prcontrol.Report:=Report;
+   prcontrol.DelayReport(Report);
    Result:=ShowPreview(prcontrol,Title);
   finally
    prcontrol.free;

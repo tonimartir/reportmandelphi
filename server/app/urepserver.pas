@@ -88,6 +88,9 @@ type
     procedure DoInit(fconfig:string);
     procedure OnProgress(Sender:TRpBaseReport;var docancel:boolean);
     procedure CreateReport;
+    procedure SendProgress(const amessage:WideString);
+    // It closed the connection
+    function Gone:boolean;
   public
     constructor Create;
     destructor Destroy;override;
@@ -150,7 +153,10 @@ type
 
 function StartServer(OnLog:TRpLogMessageEvent):TModServer;
 procedure StopServer(modserver:TModServer);
-procedure SMPExecuteReport(report:TRpReport;astream:TMemoryStream;metafile:Boolean);
+// Runs the report in another process, printreptopdf. The client, if any, gets its
+// progress, and the process ends when the client goes away
+procedure SMPExecuteReport(report:TRpReport;astream:TMemoryStream;metafile:Boolean;
+ client:TRpClient=nil);
 
 implementation
 
@@ -206,21 +212,41 @@ begin
  inherited Destroy;
 end;
 
-procedure TRpClient.OnProgress(Sender:TRpBaseReport;var docancel:boolean);
+procedure TRpClient.SendProgress(const amessage:WideString);
 var
- astring:WideString;
  CB:TRpComBLock;
 begin
- // Sends the message progress to the thread
- astring:=IntToStr(Sender.CurrentSubReportIndex)+' '+SRpPage+':'+
- FormatFloat('####,####',Currentreport.PageNum)+':'
- +FormatFloat('####,####',Currentreport.RecordCount);
- CB:=GenerateCBLogMessage(astring);
+ CB:=GenerateCBLogMessage(amessage);
  try
   SendBlock(Thread.Connection,CB);
  finally
   FreeBlock(CB);
  end;
+end;
+
+function TRpClient.Gone:boolean;
+begin
+ try
+  Result:=not Thread.Connection.Connected;
+ except
+  Result:=true;
+ end;
+end;
+
+procedure TRpClient.OnProgress(Sender:TRpBaseReport;var docancel:boolean);
+var
+ astring:WideString;
+begin
+ if Gone then
+ begin
+  docancel:=true;
+  exit;
+ end;
+ // Sends the message progress to the thread
+ astring:=IntToStr(Sender.CurrentSubReportIndex)+' '+SRpPage+':'+
+ FormatFloat('####,####',Currentreport.PageNum)+':'
+ +FormatFloat('####,####',Currentreport.RecordCount);
+ SendProgress(astring);
  docancel:=cancelled;
 end;
 
@@ -1387,7 +1413,7 @@ begin
         begin
          if smp then
          begin
-          SMPExecuteReport(ActClient.CurrentReport,astream,true);
+          SMPExecuteReport(ActClient.CurrentReport,astream,true,ActClient);
          end
          else
          begin
@@ -1421,7 +1447,7 @@ begin
         begin
          if smp then
          begin
-          SMPExecuteReport(ActClient.CurrentReport,astream,false);
+          SMPExecuteReport(ActClient.CurrentReport,astream,false,ActClient);
           CB:=GenerateBlock(repexecutereportpdf,astream);
          end
          else
@@ -1579,7 +1605,69 @@ begin
 {$ENDIF}
 end;
 
-procedure SMPExecuteReport(report:TRpReport;astream:TMemoryStream;metafile:Boolean);
+{$IFDEF MSWINDOWS}
+// The last whole line that printreptopdf wrote in its standard output; what is
+// after it waits in apending
+function ReadLastLine(pipe:THandle;var apending:AnsiString):AnsiString;
+var
+ available,readed:DWORD;
+ buf:AnsiString;
+ last,start:integer;
+begin
+ Result:='';
+ available:=0;
+ readed:=0;
+ while PeekNamedPipe(pipe,nil,0,nil,@available,nil) and (available>0) do
+ begin
+  SetLength(buf,available);
+  if not ReadFile(pipe,buf[1],available,readed,nil) then
+   break;
+  apending:=apending+Copy(buf,1,readed);
+  available:=0;
+ end;
+ last:=Length(apending);
+ while (last>0) and (apending[last]<>#10) do
+  dec(last);
+ if last=0 then
+  exit;
+ start:=last-1;
+ while (start>0) and (apending[start]<>#10) do
+  dec(start);
+ Result:=Trim(Copy(apending,start+1,last-start));
+ apending:=Copy(apending,last+1,Length(apending));
+end;
+
+// The progress of printreptopdf ("Record count 0:Page:12-3.200", in its language)
+// as TRpClient.OnProgress says it ("0 Page:12:3.200"); '' for any other line
+function ClientProgress(const line:AnsiString):WideString;
+var
+ atext,subreport,pages:string;
+ i:integer;
+begin
+ Result:='';
+ atext:=string(line);
+ i:=Pos(':',atext);
+ if i<2 then
+  exit;
+ subreport:=Copy(atext,1,i-1);
+ while Pos(' ',subreport)>0 do
+  subreport:=Copy(subreport,Pos(' ',subreport)+1,Length(subreport));
+ if StrToIntDef(subreport,-1)<0 then
+  exit;
+ pages:=Copy(atext,i+1,Length(atext));
+ i:=Pos(':',pages);
+ if i<1 then
+  exit;
+ pages:=Copy(pages,i+1,Length(pages));
+ i:=Pos('-',pages);
+ if i<1 then
+  exit;
+ Result:=subreport+' '+SRpPage+':'+Copy(pages,1,i-1)+':'+Copy(pages,i+1,Length(pages));
+end;
+{$ENDIF}
+
+procedure SMPExecuteReport(report:TRpReport;astream:TMemoryStream;metafile:Boolean;
+ client:TRpClient=nil);
 var
  memstream:TMemoryStream;
  aparams:TStringList;
@@ -1590,6 +1678,9 @@ var
  secat:TSecurityAttributes;
  alist:TStringLIst;
  errorfname:string;
+ piperead,pipewrite:THandle;
+ pending:AnsiString;
+ amessage:WideString;
 {$ENDIF}
  exefull:string;
  toexecute:String;
@@ -1639,6 +1730,20 @@ begin
    secat.bInheritHandle:=False;
    sinfo.hStdInput:=0;
    sinfo.hStdOutput:=0;
+   piperead:=0;
+   pipewrite:=0;
+   if Assigned(client) then
+   begin
+    // Its standard output is its progress
+    secat.bInheritHandle:=True;
+    if CreatePipe(piperead,pipewrite,@secat,0) then
+    begin
+     SetHandleInformation(piperead,HANDLE_FLAG_INHERIT,0);
+     sinfo.dwFlags:=STARTF_USESTDHANDLES;
+     sinfo.hStdOutput:=pipewrite;
+     sinfo.hStdError:=pipewrite;
+    end;
+   end;
 // Fixing 'printreptopdf System Error. Code:2':
 // Missimg file-path in commandline-parameter for CreateProcess
 // earlier code:
@@ -1647,7 +1752,9 @@ begin
    toexecute:='"'+currentdir+'printreptopdf.exe"';
    if metafile then
     toexecute:=toexecute+' -m ';
-   toexecute:=toexecute+' -q -errorfile "'+
+   if pipewrite=0 then
+    toexecute:=toexecute+' -q';
+   toexecute:=toexecute+' -errorfile "'+
     errorfname+'" "'+repname+'" "'+pdfname+'"';
    memstream.SaveToFile(repname);
    try
@@ -1660,16 +1767,54 @@ begin
 // (may be there is a better way to solve this problem):
      DeleteFile(Pchar(errorfname));
 
-     if not CreateProcess(PChar(exefull),Pchar(toexecute),nil,nil,false,
+     if not CreateProcess(PChar(exefull),Pchar(toexecute),nil,nil,pipewrite<>0,
        NORMAL_PRIORITY_CLASS or DETACHED_PROCESS,nil,PChar(Currentdir),sinfo,pinfo) then
         RaiseLastOsError;
     except
      On E:Exception do
      begin
+      if pipewrite<>0 then
+      begin
+       CloseHandle(pipewrite);
+       CloseHandle(piperead);
+      end;
       Raise Exception.Create(SRpPrintPDFRep1+' '+E.Message);
      end;
     end;
-    WaitForSingleObject(pinfo.hProcess,INFINITE);
+    pending:='';
+    try
+     if pipewrite<>0 then
+      CloseHandle(pipewrite);
+     while WaitForSingleObject(pinfo.hProcess,200)=WAIT_TIMEOUT do
+     begin
+      if not Assigned(client) then
+       continue;
+      if piperead<>0 then
+      begin
+       amessage:=ClientProgress(ReadLastLine(piperead,pending));
+       if Length(amessage)>0 then
+       try
+        client.SendProgress(amessage);
+       except
+        // It has gone: seen below
+       end;
+      end;
+      if client.Gone then
+      begin
+       // Nobody waits for the report
+       TerminateProcess(pinfo.hProcess,1);
+       WaitForSingleObject(pinfo.hProcess,5000);
+       DeleteFile(Pchar(errorfname));
+       DeleteFile(Pchar(pdfname));
+       Raise ERpOperationAborted.Create;
+      end;
+     end;
+    finally
+     CloseHandle(pinfo.hProcess);
+     CloseHandle(pinfo.hThread);
+     if piperead<>0 then
+      CloseHandle(piperead);
+    end;
     try
      if FileExists(errorfname) then
      begin
