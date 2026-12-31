@@ -389,7 +389,7 @@ begin
     if FPDFFile.Canvas.ForceComplexShaping and
        (not (FPDFFile.Canvas.Font.Name in [poLinked,poEmbedded])) then
       FPDFFile.Canvas.Font.Name:=poLinked;
-    FPDFFile.Canvas.Font.Size:=obj.FontSize;
+    FPDFFile.Canvas.Font.Size:=RpMetaFontSize(obj);
     FPDFFile.Canvas.Font.Color:=obj.FontColor;
     FPDFFile.Canvas.Font.Bold:=(obj.Fontstyle and 1)>0;
     FPDFFile.Canvas.Font.Italic:=(obj.Fontstyle and (1 shl 1))>0;
@@ -1003,6 +1003,8 @@ begin
   aTextObj.WordWrap:=nchart.WordWrap;
   aTextObj.RightToLeft:=nchart.RightToLeft;
   aTextObj.PrintStep:=nchart.PrintStep;
+  // The record is not initialized: some captions were taken as HTML
+  aTextObj.IsHtml:=false;
   aalign:=nchart.PrintAlignment or nchart.VAlignment;
   if nchart.SingleLine then
    aalign:=aalign or AlignmentFlags_SingleLine;

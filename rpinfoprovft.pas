@@ -1269,7 +1269,7 @@ begin
                  activeSize := Seg.FontSize
                else
                  activeSize := FontSize;
-               TempFont.Size := Round(activeSize);
+               TempFont.Size := activeSize;
                SelectFont(TempFont, '', false);
                // Con QUE fuente se ha quedado la pedida: es contra ella contra la que se
                // mide la cobertura para trocear, y es la que dice si una reserva es de

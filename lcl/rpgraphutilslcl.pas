@@ -111,12 +111,23 @@ function GetPrinterOrientation:TPrinterOrientation;
 function GetPageMarginsTWIPS:TRect;
 procedure DrawBitmap(Destination:TCanvas;Bitmap:TBitmap;Rec,RecSrc:TRect);
 
+// Selects a font size with decimals: a whole one as always, any other by its height in pixels
+procedure SetFontSizeDecimal(AFont:TFont;ASize:double);
+
 implementation
 
 uses
  LCLIntf, Math, Clipbrd;
 
 {$R *.lfm}
+
+procedure SetFontSizeDecimal(AFont:TFont;ASize:double);
+begin
+ if Frac(ASize)=0 then
+  AFont.Size:=Trunc(ASize)
+ else
+  AFont.Height:=-Round(ASize*AFont.PixelsPerInch/72);
+end;
 
 procedure DrawBitmap(Destination:TCanvas;Bitmap:TBitmap;Rec,RecSrc:TRect);
 begin

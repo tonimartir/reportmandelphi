@@ -150,7 +150,7 @@ begin
  destination.Height:=source.Height;
  destination.WFontName:=source.WFontName;
  destination.LFontName:=source.LFontName;
- destination.FontSize:=source.FontSize;
+ destination.FontSizeDecimal:=source.FontSizeDecimal;
  destination.FontRotation:=source.FontRotation;
  destination.FontStyle:=source.FontStyle;
  destination.PrintOnlyOne:=source.PrintOnlyOne;
@@ -184,7 +184,7 @@ begin
  destination.Height:=source.Height;
  destination.WFontName:=source.WFontName;
  destination.LFontName:=source.LFontName;
- destination.FontSize:=source.FontSize;
+ destination.FontSizeDecimal:=source.FontSizeDecimal;
  destination.FontRotation:=source.FontRotation;
  destination.FontStyle:=source.FontStyle;
  destination.Alignment:=source.Alignment;
@@ -210,7 +210,7 @@ begin
  destination.Height:=source.Height;
  destination.WFontName:=source.WFontName;
  destination.LFontName:=source.LFontName;
- destination.FontSize:=source.FontSize;
+ destination.FontSizeDecimal:=source.FontSizeDecimal;
  destination.FontRotation:=source.FontRotation;
  destination.FontStyle:=source.FontStyle;
  destination.Alignment:=source.Alignment;
@@ -237,7 +237,7 @@ begin
  aResult.Text:='M';
  aResult.LFontName:=aitem.LFontName;
  aResult.WFontName:=aitem.WFontName;
- aResult.FontSize:=aitem.FontSize;
+ aResult.FontSize:=aitem.FontSizeDecimal;
  aResult.FontRotation:=aitem.FontRotation;
  aResult.FontStyle:=aitem.FontStyle;
  aResult.Type1Font:=integer(aitem.Type1Font);

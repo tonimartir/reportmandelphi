@@ -1910,6 +1910,7 @@ begin
     CheckRoundTrip(aint, SRpAutoRangeYMax, FormatCurr('#####0.00', 12.5), 'Chart');
     Check(TRpChart(aint.printitem).YMax = 12.5, 'Chart Y max in the model');
     CheckRoundTrip(aint, SrpSFontSize, '14', 'Chart (text property)');
+    CheckRoundTrip(aint, SrpSFontSize, WideString(RpFontSizeToDisplay(10.5)), 'Chart (font size with decimals)');
 
     aint := ChildInt(frame, nBar);
     CheckRoundTrip(aint, SRpSBarcodeType, 'QR', 'Barcode');
@@ -2140,6 +2141,22 @@ begin
     CheckStr('REPORT', cue.UndoOperations.Last.componentName, 'Set font as default recorded on the report');
     mf.DoUndo;
     CheckInt(oldSize, rep.FontSize, 'Undo of set font as default');
+
+    // A font size with decimals: one value in the inspector and in the undo cue
+    frame.SelectComponent(ChildInt(frame, nLab), False);
+    mf.ObjInsp.CurrentPanel.SetPropertyFull(SrpSFontSize, RpFontSizeToDisplay(7.25));
+    CheckStr('7.25', RpFontSizeToText(TRpLabel(FindItem(rep, nLab)).FontSizeDecimal), 'Font size with decimals');
+    Check(cue.UndoOperations.Last.properties[0].propertyType = ptNumber, 'Font size with decimals recorded as a number');
+    FindCaptionItem(TRpSizePosInterface(ChildInt(frame, nLab)).ContextMenu.Items,
+      SRpSetFontPropsAsDefault).Click;
+    CheckStr('7.25', RpFontSizeToText(rep.FontSizeDecimal), 'Font size with decimals as default');
+    mf.DoUndo;
+    CheckStr(IntToStr(oldSize), RpFontSizeToText(rep.FontSizeDecimal), 'Undo of the default font size with decimals');
+    mf.DoUndo;
+    CheckStr('23', RpFontSizeToText(TRpLabel(FindItem(rep, nLab)).FontSizeDecimal), 'Undo of the font size with decimals');
+    mf.DoRedo;
+    CheckStr('7.25', RpFontSizeToText(TRpLabel(FindItem(rep, nLab)).FontSizeDecimal), 'Redo of the font size with decimals');
+    mf.DoUndo;
 
     // Rename: the history follows the new name
     frame.SelectComponent(ChildInt(frame, nLab), False);

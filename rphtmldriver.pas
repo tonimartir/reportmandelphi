@@ -109,7 +109,7 @@ begin
     else
      Result:=Result+'BACKGROUND-COLOR:'+ColorToHTMLColor(obj.BackColor)+';';
 
-    Result:=Result+'FONT-SIZE:'+IntToStr(obj.FontSize)+'PT;';
+    Result:=Result+'FONT-SIZE:'+RpFontSizeToText(RpMetaFontSize(obj))+'PT;';
     if ((obj.Fontstyle and 1)>0) then
      Result:=Result+'FONT-WEIGHT:BOLD;'
     else

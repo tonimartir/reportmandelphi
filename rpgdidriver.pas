@@ -162,6 +162,9 @@ type
     selectedprinter: TRpPrinterSelect;
     DrawerBefore, DrawerAfter: boolean;
     npdfdriver: TRpPDFDriver;
+    // The size in points of the text object being drawn, with its decimals: the font of the canvas
+    // only has the nearest one in pixels. Zero when there is none (BaseFontSize)
+    FTextFontSize: double;
     realdpix, realdpiy: integer;
     FPageWidth,FPageHeight:integer;
     PageQt:Integer;
@@ -178,6 +181,7 @@ type
     function UseExactPdfText: boolean;
     procedure ComputeGlyphPixPositions(const linfo: TRpLineInfo; Alignment: integer;
       const ARect: TRect; aintdpix: integer; var allPixPos, allDx: TArray<Integer>);
+    function BaseFontSize(Canvas: TCanvas): double;
     procedure DrawGlyphRuns(Canvas: TCanvas; const linfo: TRpLineInfo;
       const allPixPos, allDx: TArray<Integer>; nposy: integer; aintdpix, aintdpiy: integer;
       BaseFontStyle: integer);
@@ -861,7 +865,7 @@ begin
   end;
   Canvas.Font.Name := atext.WFontName;
   Canvas.Font.Style := CLXIntegerToFontStyle(atext.FontStyle);
-  Canvas.Font.Size := atext.FontSize;
+  SetFontSizeDecimal(Canvas.Font, atext.FontSize);
   Canvas.Font.Color := CLXColorToVCLColor(atext.FontColor);
   // Find device font
   if devicefonts then
@@ -981,7 +985,8 @@ begin
         Canvas.Font.Name := page.GetWFontName(obj);
         Canvas.Font.Color := CLXColorToVCLColor(obj.FontColor);
         Canvas.Font.Style := CLXIntegerToFontStyle(obj.FontStyle);
-        Canvas.Font.Size := obj.FontSize;
+        FTextFontSize := RpMetaFontSize(obj);
+        SetFontSizeDecimal(Canvas.Font, FTextFontSize);
         try
           // An HTML text turns as a whole (TextRectHtml), not with its font
           if (obj.FontRotation <> 0) and (not obj.IsHtml) then
@@ -992,7 +997,7 @@ begin
               obj.FontRotation);
             // Moves the print position
             rotrad := obj.FontRotation / 10 * (2 * PI / 360);
-            fsize := obj.FontSize / 72 * dpiy;
+            fsize := FTextFontSize / 72 * dpiy;
             posx := posx - Round(fsize * sin(rotrad));
             posy := posy + Round(fsize - fsize * cos(rotrad));
           end
@@ -1470,7 +1475,7 @@ begin
       npdfdriver := TRpPDFDriver.Create;
       npdfdriver.PDFConformance:= FReport.PDFConformance;
     end;
-    npdfdriver.PDFFile.Canvas.Font.Size := Canvas.Font.Size;
+    npdfdriver.PDFFile.Canvas.Font.Size := BaseFontSize(Canvas);
     npdfdriver.PDFFile.Canvas.Font.WFontName := Canvas.Font.Name;
     npdfdriver.PDFFile.Canvas.Font.Name := poLinked;
     npdfdriver.PDFFile.Canvas.Font.Color := Canvas.Font.Color;
@@ -1859,6 +1864,13 @@ begin
   allDx[glyphCount - 1] := Round(linfo.Glyphs[glyphCount - 1].XAdvance * aintdpix / 1440);
 end;
 
+function TRpGDIDriver.BaseFontSize(Canvas: TCanvas): double;
+begin
+  Result := FTextFontSize;
+  if Result <= 0 then
+    Result := Canvas.Font.Size;
+end;
+
 // Paints the colors behind the texts of an HTML line before its glyphs: one
 // rectangle for each stretch with the same color, blanks included, as high as the
 // letters of its fonts over the baseline (TRpPDFCanvas.TextBackgrounds)
@@ -1912,9 +1924,9 @@ begin
           else
             Canvas.Font.Name := origFont.Name;
           if linfo.Glyphs[i].HasFontSize then
-            Canvas.Font.Size := Round(linfo.Glyphs[i].FontSize)
+            SetFontSizeDecimal(Canvas.Font, linfo.Glyphs[i].FontSize)
           else
-            Canvas.Font.Size := origFont.Size;
+            Canvas.Font.Height := origFont.Height;
           GetTextMetrics(Canvas.Handle, tm);
           rect.Top := Min(rect.Top, baseline - tm.tmAscent);
           rect.Bottom := Max(rect.Bottom, baseline + tm.tmDescent);
@@ -1953,19 +1965,20 @@ var
   runGlyphs: array of Word;
   runDx: array of Integer;
   runFontFamily: string;
-  runFontSize: Single;
+  runFontSize: Double;
   runColor: Integer;
   runHasColor: Boolean;
   runHasBackColor: Boolean;
   origBkMode: Integer;
   origFontName: string;
-  origFontSize: Integer;
+  origFontSize: Double;
+  origFontHeight: Integer;
   origFontColor: TColor;
   runFirstGlyph: Integer;
   baseTM: TTextMetric;
   baseAscent: Integer;
   gFontFamily: string;
-  gFontSize: Single;
+  gFontSize: Double;
   gColor: Integer;
   gHasColor: Boolean;
   glyph: Word;
@@ -1994,7 +2007,7 @@ var
       Canvas.Font.Style := Canvas.Font.Style + [fsStrikeOut];
     if runFontFamily <> '' then
       Canvas.Font.Name := runFontFamily;
-    Canvas.Font.Size := Round(runFontSize);
+    SetFontSizeDecimal(Canvas.Font, runFontSize);
     if runHasColor then
       Canvas.Font.Color := runColor
     else
@@ -2026,7 +2039,8 @@ begin
   baseStrikeOut := (BaseFontStyle and 8) > 0;
 
   origFontName := Canvas.Font.Name;
-  origFontSize := Canvas.Font.Size;
+  origFontSize := BaseFontSize(Canvas);
+  origFontHeight := Canvas.Font.Height;
   origFontColor := Canvas.Font.Color;
   runStyle := RunStyleOf(0);
   runFontFamily := linfo.Glyphs[0].FontFamily;
@@ -2045,7 +2059,7 @@ begin
 
   // Compute base font ascent for baseline alignment
   Canvas.Font.Name := origFontName;
-  Canvas.Font.Size := origFontSize;
+  Canvas.Font.Height := origFontHeight;
   GetTextMetrics(Canvas.Handle, baseTM);
   baseAscent := baseTM.tmAscent;
 
@@ -2103,7 +2117,7 @@ begin
 
   // Restore original font
   Canvas.Font.Name := origFontName;
-  Canvas.Font.Size := origFontSize;
+  Canvas.Font.Height := origFontHeight;
   Canvas.Font.Color := origFontColor;
   SetBkMode(Canvas.Handle, origBkMode);
 end;
@@ -2193,7 +2207,7 @@ begin
       npdfdriver := TRpPDFDriver.Create;
       npdfdriver.PDFConformance:= FReport.PDFConformance;
     end;
-    npdfdriver.PDFFile.Canvas.Font.Size := Canvas.Font.Size;
+    npdfdriver.PDFFile.Canvas.Font.Size := BaseFontSize(Canvas);
     npdfdriver.PDFFile.Canvas.Font.WFontName := Canvas.Font.Name;
     npdfdriver.PDFFile.Canvas.Font.Name := poLinked;
     npdfdriver.PDFFile.Canvas.Font.Color := Canvas.Font.Color;

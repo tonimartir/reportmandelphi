@@ -238,8 +238,8 @@ begin
     end;
     if FontName<>page.GetWFontName(Obj) then
      sh.Cells.item[arow,acolumn].Font.Name:=page.GetWFontName(Obj);
-    if obj.FontSize<>FontSize then
-     sh.Cells.item[arow,acolumn].Font.Size:=Obj.FontSize;
+    if RpMetaFontSize(obj)<>FontSize then
+     sh.Cells.item[arow,acolumn].Font.Size:=RpMetaFontSize(Obj);
     acolor:=CLXColorToVCLColor(Obj.FontColor);
     if acolor<>clBlack then
      sh.Cells.item[arow,acolumn].Font.Color:=acolor;
@@ -753,7 +753,7 @@ begin
   end;
 end;
 
-function GetStyleXML(StyleID, FontName: string; FontSize: integer; FontColor: TColor; Bold, Italic, Underline, Strikeout: boolean; Alignment: integer; WordWrap: boolean; FormatType: integer): string;
+function GetStyleXML(StyleID, FontName: string; FontSize: double; FontColor: TColor; Bold, Italic, Underline, Strikeout: boolean; Alignment: integer; WordWrap: boolean; FormatType: integer): string;
 var
   S: string;
   i: integer;
@@ -772,7 +772,7 @@ begin
   S := S + '/>'#13#10;
   
   // Font
-  S := S + '   <Font ss:FontName="' + FontName + '" ss:Size="' + IntToStr(FontSize) + '"';
+  S := S + '   <Font ss:FontName="' + FontName + '" ss:Size="' + RpFontSizeToText(FontSize) + '"';
   if FontColor <> clBlack then
     S := S + ' ss:Color="#' + Format('%.2x%.2x%.2x', [GetRValue(DWord(FontColor)), GetGValue(DWord(FontColor)), GetBValue(DWord(FontColor))]) + '"';
   if Bold then
@@ -800,11 +800,11 @@ begin
   Result := S;
 end;
 
-function RegisterStyle(StylesList, StylesXML: TStringList; FontName: string; FontSize: integer; FontColor: TColor; Bold, Italic, Underline, Strikeout: boolean; Alignment: integer; WordWrap: boolean; FormatType: integer): string;
+function RegisterStyle(StylesList, StylesXML: TStringList; FontName: string; FontSize: double; FontColor: TColor; Bold, Italic, Underline, Strikeout: boolean; Alignment: integer; WordWrap: boolean; FormatType: integer): string;
 var
   Sig, StyleID: string;
 begin
-  Sig := FontName + '_' + IntToStr(FontSize) + '_' + IntToHex(FontColor, 8) + '_' +
+  Sig := FontName + '_' + RpFontSizeToText(FontSize) + '_' + IntToHex(FontColor, 8) + '_' +
     IntToStr(Ord(Bold)) + '_' + IntToStr(Ord(Italic)) + '_' + IntToStr(Ord(Underline)) + '_' +
     IntToStr(Ord(Strikeout)) + '_' + IntToStr(Alignment) + '_' + IntToStr(Ord(WordWrap)) + '_' +
     IntToStr(FormatType);
@@ -840,7 +840,7 @@ var
   isadate: boolean;
   adate: TDateTime;
   FontName: string;
-  FontSize: Integer;
+  FontSize: Double;
   FontColor: TColor;
   afontstyle: TFontStyles;
   Bold, Italic, Underline, Strikeout: boolean;
@@ -926,7 +926,7 @@ begin
           aansitext := apage.GetText(apage.Objects[j]);
           
           FontName := apage.GetWFontName(apage.Objects[j]);
-          FontSize := apage.Objects[j].FontSize;
+          FontSize := RpMetaFontSize(apage.Objects[j]);
           FontColor := CLXColorToVCLColor(apage.Objects[j].FontColor);
           afontstyle := CLXIntegerToFontStyle(apage.Objects[j].FontStyle);
           Bold := fsBold in afontstyle;
@@ -1012,7 +1012,7 @@ begin
             aansitext := apage.GetText(apage.Objects[j]);
             
             FontName := apage.GetWFontName(apage.Objects[j]);
-            FontSize := apage.Objects[j].FontSize;
+            FontSize := RpMetaFontSize(apage.Objects[j]);
             FontColor := CLXColorToVCLColor(apage.Objects[j].FontColor);
             afontstyle := CLXIntegerToFontStyle(apage.Objects[j].FontStyle);
             Bold := fsBold in afontstyle;
@@ -1149,7 +1149,7 @@ begin
             aansitext := apage.GetText(apage.Objects[j]);
             
             FontName := apage.GetWFontName(apage.Objects[j]);
-            FontSize := apage.Objects[j].FontSize;
+            FontSize := RpMetaFontSize(apage.Objects[j]);
             FontColor := CLXColorToVCLColor(apage.Objects[j].FontColor);
             afontstyle := CLXIntegerToFontStyle(apage.Objects[j].FontStyle);
             Bold := fsBold in afontstyle;

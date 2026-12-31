@@ -119,11 +119,22 @@ procedure SetPrinterOrientation(landscape:boolean);
 procedure RpGetPrinter(var Device, Driver, Port: string; var DeviceMode: THandle);
 procedure RpSetPrinter(const Device, Driver, Port: string; DeviceMode: THandle);
 
+// Selects a font size with decimals: a whole one as always, any other by its height in pixels
+procedure SetFontSizeDecimal(AFont:TFont;ASize:double);
+
 implementation
 
 var
  FPrinters:TStringList;
 
+
+procedure SetFontSizeDecimal(AFont:TFont;ASize:double);
+begin
+ if Frac(ASize)=0 then
+  AFont.Size:=Trunc(ASize)
+ else
+  AFont.Height:=-Round(ASize*AFont.PixelsPerInch/72);
+end;
 
 procedure RpGetPrinter(var Device, Driver, Port: string; var DeviceMode: THandle);
 {$IFDEF DELPHI12UP}

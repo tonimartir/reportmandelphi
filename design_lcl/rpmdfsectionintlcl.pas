@@ -679,7 +679,7 @@ begin
   if size > MAX_DROP_SIZE then
     size := MAX_DROP_SIZE;
   FInterface.Canvas.Font.Name := compo.WFontName;
-  FInterface.Canvas.Font.Size := compo.FontSize;
+  SetFontSizeDecimal(FInterface.Canvas.Font, compo.FontSizeDecimal);
   w := pixelstotwips(FInterface.Canvas.TextWidth(StringOfChar('x', size)), 1.0);
   h := Round(pixelstotwips(FInterface.Canvas.TextHeight('Mg'), 1.0) * 1.1);
   posx := pixelstotwips(X, Scale);

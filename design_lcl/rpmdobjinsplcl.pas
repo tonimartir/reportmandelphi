@@ -1172,6 +1172,7 @@ end;
 
 procedure TRpPanelObjLCL.FontClick(Sender: TObject);
 var
+  oldFontSize: Double;
   insp: TFRpObjInspLCL;
   aitem: TRpSizeInterface;
   index: Integer;
@@ -1187,14 +1188,16 @@ begin
   if not Assigned(aitem) then Exit;
 
   insp.FontDialog1.Font.Name := aitem.GetProperty(SRpSWFontName);
-  insp.FontDialog1.Font.Size := StrToIntDef(aitem.GetProperty(SRpSFontSize), 10);
+  oldFontSize := RpDisplayToFontSize(aitem.GetProperty(SRpSFontSize), 10);
+  SetFontSizeDecimal(insp.FontDialog1.Font, oldFontSize);
   insp.FontDialog1.Font.Color := StrToIntDef(aitem.GetProperty(SRpSFontColor), clBlack);
   insp.FontDialog1.Font.Style := CLXIntegerToFontStyle(StrToIntDef(aitem.GetProperty(SRpSFontStyle), 0));
 
   if insp.FontDialog1.Execute then
   begin
     newFontName := insp.FontDialog1.Font.Name;
-    newFontSize := IntToStr(insp.FontDialog1.Font.Size);
+    newFontSize := RpFontSizeToDisplay(RpFontSizeFromDialog(oldFontSize,
+      Abs(insp.FontDialog1.Font.Height) * 72 / insp.FontDialog1.Font.PixelsPerInch));
     newFontColor := IntToStr(insp.FontDialog1.Font.Color);
     newFontStyle := IntToStr(FontStyleToCLXInteger(insp.FontDialog1.Font.Style));
 

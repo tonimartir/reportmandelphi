@@ -1562,7 +1562,7 @@ begin
    end;
   end;
   Canvas.Font.Name:=TRpExpression(asizepos).WFontName;
-  Canvas.Font.Size:=TRpExpression(asizepos).FontSize;
+  SetFontSizeDecimal(Canvas.Font,TRpExpression(asizepos).FontSizeDecimal);
 
   asizeposint:=TRpExpressionInterface.Create(Self,asizepos);
 

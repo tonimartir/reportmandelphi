@@ -186,8 +186,8 @@ type
    function UnitsToXPos(Value:double):double;
    function UnitsToTextX(Value:double):string;
    function UnitsToTextY(Value:double):string;
-   function UnitsToTextText(Value:double;FontSize:integer):string;
-   function UnitsToYPosFont(Value: double;FontSize: integer):double;
+   function UnitsToTextText(Value,FontSize:double):string;
+   function UnitsToYPosFont(Value,FontSize: double):double;
    procedure Line(x1,y1,x2,y2:Integer);
    procedure TextOut(X, Y: Integer; const Text: Widestring;LineWidth,
     Rotation:integer;RightToLeft:Boolean;lInfo: TRpLineInfo;IsHtml:Boolean=False);
@@ -211,7 +211,7 @@ type
    function PDFCompatibleTextWidthKerning(astring:WideString;adata:TRpTTFontData;pdffont:TRpPDFFont):String;
    function PDFCompatibleTextShaping(adata:TRpTTFontData;
     pdffont:TRpPDFFont;RightToLeft: boolean; posX, posY: Double;
-    FontSize: integer;lInfo:TRpLineInfo):String;
+    FontSize: double;lInfo:TRpLineInfo):String;
    function TextExtentSimple(const Text:WideString;var Rect:TRect;
      wordbreak:boolean;singleline:boolean): TRpLineInfoArray;
    procedure PromoteToUnicodeFontIfNeeded(const Text:WideString);
@@ -1686,14 +1686,14 @@ begin
 end;
 
 
-function TRpPDFCanvas.UnitsToYPosFont(Value: double;FontSize: integer):double;
+function TRpPDFCanvas.UnitsToYPosFont(Value,FontSize: double):double;
 begin
  Result:=((Double(FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES)-FontSize;
 end;
 
 
 
-function TRpPDFCanvas.UnitsToTextText(Value:double;FontSize:integer):string;
+function TRpPDFCanvas.UnitsToTextText(Value,FontSize:double):string;
 begin
  Result:=FormatCurr('######0.00',(((FFile.FPageHeight-Value)/FResolution)*CONS_PDFRES)-FontSize,PDFNumberFormat);
 end;
@@ -2628,14 +2628,14 @@ begin
   end
   else
   begin
-   ascent:=FFont.Size*20;
+   ascent:=Round(FFont.Size*20);
   end;
  end;
  if stdmeasured then
  begin
   linespacing:=stdlinespacing;
   leading:=stdleading;
-  ascent:=FFont.Size*20;
+  ascent:=Round(FFont.Size*20);
  end;
  linespacing:=Round(linespacing*FFont.Size*20/1000);
  leading:=Round(leading*FFont.Size*20/1000);
@@ -2656,7 +2656,7 @@ begin
   SWriteLine(FFile.FsTempStream,'BT');
   SWriteLine(FFile.FsTempStream,'/F'+
   Type1FontTopdfFontName(Font.Name,Font.Italic,Font.Bold,Font.GetFontFamilyKey,Font.GetPDFStyleKey)+' '+
-   IntToStr(Font.Size)+ ' Tf');
+   RpFontSizeToText(Font.Size)+ ' Tf');
   if shapedOutput then
   begin
    SWriteLine(FFile.FsTempStream,'/Span << /ActualText '+
@@ -5994,7 +5994,7 @@ function TRpPDFCanvas.PDFCompatibleTextShaping(
   pdffont: TRpPDFFont;
   RightToLeft: boolean;
   posX, posY: Double;
-  FontSize: integer;
+  FontSize: double;
   lInfo: TRpLineInfo): String;
 var
   i: Integer;
@@ -6010,12 +6010,12 @@ var
   originalBold: Boolean;
   actualItalic: Boolean;
   originalItalic: Boolean;
-  actualFontSize: Single;
-  originalFontSize: Single;
+  actualFontSize: Double;
+  originalFontSize: Double;
   newStyle: Integer;
   newBold: Boolean;
   newItalic: Boolean;
-  newFontSize: Single;
+  newFontSize: Double;
   textos: TArray<string>;
   callar: TArray<Boolean>;
   code: Integer;
@@ -6076,12 +6076,14 @@ begin
      Font.LFontName:=newFontFamily;
      Font.Bold:=newBold;
      Font.Italic:=newItalic;
-     Font.Size:=Round(newFontSize);
+     // With its decimals: rounded, the letters did not have the size of the advances they were
+     // laid out with, and could be bigger than their place
+     Font.Size:=newFontSize;
      UpdateFonts;
      adata:=GetTTFontData;
      Result:=Result+'/F'+
       Type1FontTopdfFontName(Font.Name,Font.Italic,Font.Bold,Font.GetFontFamilyKey,Font.GetPDFStyleKey)+' '+
-       IntToStr(Font.Size)+ ' Tf'+EOL;
+       RpFontSizeToText(Font.Size)+ ' Tf'+EOL;
      actualFontFamily:=newFontFamily;
      actualBold:=newBold;
      actualItalic:=newItalic;
@@ -6161,7 +6163,7 @@ begin
    Font.LFontName:=originalFontFamily;
    Font.Bold:=originalBold;
    Font.Italic:=originalItalic;
-   Font.Size:=Round(originalFontSize);
+   Font.Size:=originalFontSize;
    UpdateFonts;
    GetTTFontData;
   end;

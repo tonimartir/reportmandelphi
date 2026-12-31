@@ -154,7 +154,8 @@ type
   Text:WideString;
   LFontName:WideString;
   WFontName:WideString;
-  FontSize:smallint;
+  // In points, with its decimals
+  FontSize:double;
   FontRotation:smallint;
   FontStyle:smallint;
   FontColor:Integer;
@@ -190,7 +191,10 @@ type
     FontColor:integer;
     BackColor:integer;
     Transparent:boolean;
-    CutText:boolean;Alignment:integer;WordWrap:boolean;
+    // The alignment was an integer and its flags take the first 11 bits. Its third byte has the
+    // hundredths of a point of the font size (31-12-2026): the record is the same, and the older
+    // versions, that only look at the flags, print the whole points
+    CutText:boolean;Alignment:Word;FontSizeHundredths:Byte;FontSizeReserved:Byte;WordWrap:boolean;
     RightToLeft:Boolean;PrintStep:TRpSelectFontStep;IsHtml:Boolean);
    rpMetaDraw:
     (DrawStyle:integer;
@@ -240,7 +244,10 @@ type
     FontColor:integer;
     BackColor:integer;
     Transparent:boolean;
-    CutText:boolean;Alignment:integer;WordWrap:boolean;
+    // The alignment was an integer and its flags take the first 11 bits. Its third byte has the
+    // hundredths of a point of the font size (31-12-2026): the record is the same, and the older
+    // versions, that only look at the flags, print the whole points
+    CutText:boolean;Alignment:Word;FontSizeHundredths:Byte;FontSizeReserved:Byte;WordWrap:boolean;
     RightToLeft:Boolean;PrintStep:TRpSelectFontStep;IsHtml:Boolean;
 //   rpMetaDraw:
     DrawStyle:integer;
@@ -528,6 +535,9 @@ function ReadStringFromStream(stream:TStream): string;
 procedure WriteStringToStream(astring:String;deststream:TStream);
 procedure WriteRawStringToStream(astring:String;deststream:TStream);
 
+// The font size of a text object in points, with its decimals
+function RpMetaFontSize(const obj:TRpMetaObject):double;
+
 implementation
 
 procedure TRpMetafileReport.SetBackColor(avalue:integer);
@@ -775,8 +785,15 @@ begin
 
 end;
 
+function RpMetaFontSize(const obj:TRpMetaObject):double;
+begin
+ Result:=RpJoinFontSize(obj.FontSize,RpFontSizeHundredths(obj.FontSizeHundredths));
+end;
+
 procedure TrpMetafilePage.NewTextObject(Top,Left,Width,Height:integer;
     aText:TRpTextObject;BackColor:integer;transparent:boolean);
+var
+ fontsize,fonthundredths:smallint;
 begin
  if FObjectCount>=High(FObjects)-1 then
  begin
@@ -794,7 +811,10 @@ begin
   FObjects[FObjectCount].WFontNameS,aText.WFontName);
  NewWideString(FObjects[FObjectCount].LFontNameP,
   FObjects[FObjectCount].LFontNameS,aText.LFontName);
- FObjects[FObjectCount].FontSize:=aText.FontSize;
+ RpSplitFontSize(aText.FontSize,fontsize,fonthundredths);
+ FObjects[FObjectCount].FontSize:=fontsize;
+ FObjects[FObjectCount].FontSizeHundredths:=fonthundredths;
+ FObjects[FObjectCount].FontSizeReserved:=0;
  FObjects[FObjectCount].FontRotation:=aText.FontRotation;
  FObjects[FObjectCount].FontStyle:=aText.FontStyle;
  FObjects[FObjectCount].Type1Font:=aText.Type1Font;

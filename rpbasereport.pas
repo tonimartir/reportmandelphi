@@ -168,6 +168,7 @@ type
    FWFontName:widestring;
    FLFontName:widestring;
    FFontSize:smallint;
+   FFontSizeHundredths:smallint;
    FFontRotation:smallint;
    FFontStyle:integer;
    FFontColor:integer;
@@ -210,6 +211,10 @@ type
    procedure SetGridHeight(Value:TRpTwips);
   function GetBlockChanges:Boolean;
   procedure SetBlockChanges(Value:Boolean);
+   procedure SetFontSize(Value:smallint);
+   procedure SetFontSizeHundredths(Value:smallint);
+   function GetFontSizeDecimal:double;
+   procedure SetFontSizeDecimal(Value:double);
    procedure ReadWFontName(Reader:TReader);
    procedure WriteWFontName(Writer:TWriter);
    procedure ReadLFontName(Reader:TReader);
@@ -383,6 +388,8 @@ type
    // connection is looked for there first. Not saved with the report.
    property ReportFolder:string read FReportFolder write FReportFolder;
    property OnReadError:TReaderError read FOnReadError write FOnReadError;
+   // The font size in points with its decimals, two at most
+   property FontSizeDecimal:double read GetFontSizeDecimal write SetFontSizeDecimal;
    // Design functions
    procedure Createnew;
    // Print functions
@@ -504,7 +511,10 @@ type
     default true;
    // Default font props
    property Type1Font:TRpType1Font read FType1Font write FType1Font;
-   property FontSize:smallint read FFontSize write FFontSize default 10;
+   // Setting the whole points leaves the size without decimals. The hundredths of a point
+   // are saved after them, only when there are any
+   property FontSize:smallint read FFontSize write SetFontSize default 10;
+   property FontSizeHundredths:smallint read FFontSizeHundredths write SetFontSizeHundredths default 0;
    property FontRotation:smallint read FFontRotation write FFontRotation default 0;
    property FontStyle:integer read FFontStyle write FFontStyle default 0;
    property FontColor:integer read FFontColor write FFontColor default 0;
@@ -2143,6 +2153,7 @@ begin
  textr.WordWrap:=true;
  textr.RightToLeft:=false;
  textr.PrintStep:=TRpSelectFontStep(PrintStep);
+ textr.IsHtml:=false;
  extent.Y:=0;
  extent.x:=rectwidth;
  FDriver.TextExtent(textr,extent);
@@ -2171,6 +2182,7 @@ begin
  textr.WordWrap:=WordWrap;
  textr.RightToLeft:=RightToLeft;
  textr.PrintStep:=TRpSelectFontStep(PrintStep);
+ textr.IsHtml:=false;
  metafile.Pages[metafile.CurrentPage].NewTextObject(Top,Left,Width,Height,
   textr,BackColor,transparent);
 end;
@@ -2553,10 +2565,31 @@ begin
  Filer.DefineProperty('EmbeddedFiles',ReadEmbeddedFiles,WriteEmbeddedFiles,Length(EmbeddedFiles)>0);
 end;
 
+procedure TRpBaseReport.SetFontSize(Value:smallint);
+begin
+ FFontSize:=Value;
+ FFontSizeHundredths:=0;
+end;
+
+procedure TRpBaseReport.SetFontSizeHundredths(Value:smallint);
+begin
+ FFontSizeHundredths:=RpFontSizeHundredths(Value);
+end;
+
+function TRpBaseReport.GetFontSizeDecimal:double;
+begin
+ Result:=RpJoinFontSize(FFontSize,FFontSizeHundredths);
+end;
+
+procedure TRpBaseReport.SetFontSizeDecimal(Value:double);
+begin
+ RpSplitFontSize(Value,FFontSize,FFontSizeHundredths);
+end;
+
 procedure TRpBaseReport.AssignDefaultFontTo(aitem:TRpGenTextComponent);
 begin
  aitem.Type1Font:=Type1Font;
- aitem.FontSize:=FontSize;
+ aitem.FontSizeDecimal:=FontSizeDecimal;
  aitem.FontStyle:=FontStyle;
  aitem.FontRotation:=FontRotation;
  aitem.FontColor:=FontColor;
@@ -2577,7 +2610,7 @@ end;
 procedure TRpBaseReport.GetDefaultFontFrom(aitem:TRpGenTextComponent);
 begin
  Type1Font:=aitem.Type1Font;
- FontSize:=aitem.FontSize;
+ FontSizeDecimal:=aitem.FontSizeDecimal;
  FontStyle:=aitem.FontStyle;
  FontRotation:=aitem.FontRotation;
  FontColor:=aitem.FontColor;
@@ -3244,7 +3277,7 @@ begin
  if propName = 'wFontName' then begin FWFontName := value; exit; end;
  if propName = 'lFontName' then begin FLFontName := value; exit; end;
  if propName = 'type1Font' then begin FType1Font := TRpType1Font(Integer(value)); exit; end;
- if propName = 'fontSize' then begin FFontSize := value; exit; end;
+ if propName = 'fontSize' then begin FontSizeDecimal := value; exit; end;
  if propName = 'fontRotation' then begin FFontRotation := value; exit; end;
  if propName = 'fontStyle' then begin FFontStyle := value; exit; end;
  if propName = 'fontColor' then begin FFontColor := value; exit; end;
@@ -3311,7 +3344,7 @@ begin
  if (propName = 'WFontName') or (propName = SRpSWFontName) then begin FWFontName := value; exit; end;
  if (propName = 'LFontName') or (propName = SRpSLFontName) then begin FLFontName := value; exit; end;
  if (propName = 'Type1Font') or (propName = SRpSType1Font) then begin FType1Font := TRpType1Font(Integer(value)); exit; end;
- if (propName = 'FontSize') or (propName = SRpSFontSize) then begin FFontSize := value; exit; end;
+ if (propName = 'FontSize') or (propName = SRpSFontSize) then begin FontSizeDecimal := value; exit; end;
  if (propName = 'FontRotation') or (propName = SRpSFontRotation) then begin FFontRotation := value; exit; end;
  if (propName = 'FontStyle') or (propName = SRpSFontStyle) then begin FFontStyle := value; exit; end;
  if (propName = 'FontColor') or (propName = SRpSFontColor) then begin FFontColor := value; exit; end;
@@ -3398,7 +3431,7 @@ begin
  if propName = 'wFontName' then begin Result := FWFontName; exit; end;
  if propName = 'lFontName' then begin Result := FLFontName; exit; end;
  if propName = 'type1Font' then begin Result := Integer(FType1Font); exit; end;
- if propName = 'fontSize' then begin Result := FFontSize; exit; end;
+ if propName = 'fontSize' then begin if FFontSizeHundredths=0 then Result := FFontSize else Result := FontSizeDecimal; exit; end;
  if propName = 'fontRotation' then begin Result := FFontRotation; exit; end;
  if propName = 'fontStyle' then begin Result := FFontStyle; exit; end;
  if propName = 'fontColor' then begin Result := FFontColor; exit; end;
@@ -3465,7 +3498,7 @@ begin
  if (propName = 'WFontName') or (propName = SRpSWFontName) then begin Result := FWFontName; exit; end;
  if (propName = 'LFontName') or (propName = SRpSLFontName) then begin Result := FLFontName; exit; end;
  if (propName = 'Type1Font') or (propName = SRpSType1Font) then begin Result := Integer(FType1Font); exit; end;
- if (propName = 'FontSize') or (propName = SRpSFontSize) then begin Result := FFontSize; exit; end;
+ if (propName = 'FontSize') or (propName = SRpSFontSize) then begin if FFontSizeHundredths=0 then Result := FFontSize else Result := FontSizeDecimal; exit; end;
  if (propName = 'FontRotation') or (propName = SRpSFontRotation) then begin Result := FFontRotation; exit; end;
  if (propName = 'FontStyle') or (propName = SRpSFontStyle) then begin Result := FFontStyle; exit; end;
  if (propName = 'FontColor') or (propName = SRpSFontColor) then begin Result := FFontColor; exit; end;

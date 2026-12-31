@@ -431,7 +431,7 @@ begin
 
  // single line
  singleline:=(atext.Alignment AND AlignmentFlags_SingleLine)>0;
- fontstep:=FontSizeToStep(atext.FontSize,atext.PrintStep);
+ fontstep:=FontSizeToStep(Trunc(atext.FontSize),atext.PrintStep);
 
  Rect.Left:=0;
  Rect.Top:=0;

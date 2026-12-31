@@ -50,6 +50,9 @@ function WStringToRpString(astring:WideString):AnsiString;
 function RpStringToWString(rpstring:Ansistring):WideString;
 
 procedure WritePropertyI(propname:Ansistring;propvalue:integer;stream:TStream);
+// The whole points of a font size as always, and its hundredths of a point only when there are
+// any, as an attribute: the older versions ignore it and read the whole points
+procedure WriteFontSize(size,hundredths:integer;stream:TStream);
 // An Int64 with the type of WritePropertyI (Integer): read with StrToInt64
 procedure WritePropertyI64(propname:Ansistring;propvalue:Int64;stream:TStream);
 procedure WritePropertyD(propname:Ansistring;propvalue:double;stream:TStream);
@@ -101,6 +104,9 @@ var
 {$ENDIF}
 
 implementation
+
+const
+ HundredthsAttribute='hundredths="';
 
 // Implement it based on FindNextName procedure
 procedure ReadSectionXML(areport:TComponent;Stream:TStream);
@@ -259,7 +265,7 @@ begin
  WritePropertyBool('REPORTACTIONDRAWERAFTER',rpDrawerAfter in report.ReportAction,Stream);
  WritePropertyBool('PREVIEWABOUT',report.PreviewAbout,Stream);
  WritePropertyI('TYPE1FONT',Integer(report.Type1Font),Stream);
- WritePropertyI('FONTSIZE',report.FontSize,Stream);
+ WriteFontSize(report.FontSize,report.FontSizeHundredths,Stream);
  WritePropertyI('FONTROTATION',report.FontRotation,Stream);
  WritePropertyI('FONTSTYLE',report.FontStyle,Stream);
  WritePropertyI('FONTCOLOR',report.FontColor,Stream);
@@ -536,7 +542,7 @@ begin
   else
    WritePropertyI('BIDIMODE',Integer(rpBidiNo),Stream);
   WritePropertyI('TYPE1FONT',Integer(compt.Type1Font),Stream);
-  WritePropertyI('FONTSIZE',compt.FontSize,Stream);
+  WriteFontSize(compt.FontSize,compt.FontSizeHundredths,Stream);
   WritePropertyI('FONTROTATION',compt.FontRotation,Stream);
   WritePropertyI('FONTSTYLE',compt.FontStyle,Stream);
   WritePropertyI('FONTCOLOR',compt.FontColor,Stream);
@@ -856,6 +862,15 @@ var
 begin
  astring:='<'+propname+' type="Integer">'+AnsiString(IntToStr(propvalue))+'</'+propname+'>'+CRLF;
  WriteStringToStream(astring,stream);
+end;
+
+procedure WriteFontSize(size,hundredths:integer;stream:TStream);
+begin
+ if hundredths=0 then
+  WritePropertyI('FONTSIZE',size,stream)
+ else
+  WriteStringToStream('<FONTSIZE type="Integer" '+HundredthsAttribute+AnsiString(IntToStr(hundredths))+'">'+
+   AnsiString(IntToStr(size))+'</FONTSIZE>'+CRLF,stream);
 end;
 
 procedure WritePropertyI64(propname:Ansistring;propvalue:Int64;stream:TStream);
@@ -1709,7 +1724,7 @@ begin
 end;
 
 procedure ReadPropReport(report:TRpReport;
- propname,propvalue,proptype,propsize:string);
+ propname,propvalue,proptype,propsize:string;hundredths:integer);
 var
  actions:TRpReportActions;
 begin
@@ -1835,7 +1850,10 @@ begin
   report.Type1Font:=TRpType1Font(StrToInt(propvalue))
  else
  if propname='FONTSIZE' then
-  report.FontSize:=StrToInt(propvalue)
+ begin
+  report.FontSize:=StrToInt(propvalue);
+  report.FontSizeHundredths:=hundredths;
+ end
  else
  if propname='FONTROTATION' then
   report.FontRotation:=StrToInt(propvalue)
@@ -1954,7 +1972,7 @@ begin
 end;
 
 procedure ReadCompProp(comp:TRpCommonPosComponent;
- propname,propvalue,proptype,propsize:Ansistring);
+ propname,propvalue,proptype,propsize:Ansistring;hundredths:integer);
 var
  compt:TRpGenTextComponent;
  compl:TRpLabel;
@@ -2008,7 +2026,10 @@ begin
    compt.Type1Font:=TRpType1Font(StrToInt(String(propvalue)))
   else
   if propname='FONTSIZE' then
-   compt.FontSize:=StrToInt(String(propvalue))
+  begin
+   compt.FontSize:=StrToInt(String(propvalue));
+   compt.FontSizeHundredths:=hundredths;
+  end
   else
   if propname='FONTROTATION' then
    compt.FontRotation:=StrToInt(String(propvalue))
@@ -2372,6 +2393,8 @@ var
  aparam:TRpParam;
  report:TRpReport;
  propsize:Ansistring;
+ // The hundredths of a point of a font size (FONTSIZE)
+ hundredths:integer;
  subrep:TRpSubReport;
  sec:TRpSection;
  compitem:TRpCommonListItem;
@@ -2389,6 +2412,7 @@ var
   propname:='';
   proptype:='';
   propsize:='';
+  hundredths:=0;
   abegin:=0;
   aend:=0;
   while position<=Length(astring) do
@@ -2419,6 +2443,13 @@ var
   begin
    props:=Copy(propname,typepos+1,Length(propname));
    propname:=Copy(propname,1,typepos-1);
+  end;
+  typepos:=Pos(HundredthsAttribute,String(props));
+  if typepos>0 then
+  begin
+   hundredths:=StrToIntDef(Copy(String(props),typepos+Length(HundredthsAttribute),
+    Length(props)-typepos-Length(HundredthsAttribute)),0);
+   props:=AnsiString(Trim(String(Copy(props,1,typepos-1))));
   end;
   typepos:=Pos('size',String(props));
   if typepos>0 then
@@ -2608,7 +2639,7 @@ begin
        while propname<>'/COMPONENT' do
        begin
         // Read component props
-        ReadCompProp(comp,propname,propvalue,proptype,propsize);
+        ReadCompProp(comp,propname,propvalue,proptype,propsize,hundredths);
 
         FindNextName;
        end;
@@ -2632,7 +2663,7 @@ begin
    end;
   end
   else
-   ReadPropReport(report,String(propname),String(propvalue),String(proptype),String(propsize));
+   ReadPropReport(report,String(propname),String(propvalue),String(proptype),String(propsize),hundredths);
   FindNextName;
  end;
  // Reload links

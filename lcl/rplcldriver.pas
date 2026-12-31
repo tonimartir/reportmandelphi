@@ -253,21 +253,21 @@ type
       ARect: TRect; aintdpix: Integer; out allPixPos, allDx: TIntegerDynArray);
     procedure DrawGlyphRuns(Canvas: TCanvas; const linfo: TRpLineInfo;
       const allPixPos, allDx: TIntegerDynArray; nposy: Integer; aintdpiy: Integer;
-      BaseFontStyle: Integer; ptFontSize: Integer = 0);
+      BaseFontStyle: Integer; ptFontSize: Double = 0);
     procedure DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
-      const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle, ptFontSize: integer);
+      const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle: integer; ptFontSize: Double);
     procedure TextRectJustifyGlyphs(Canvas: TCanvas; const ARect: TRect; Text: WideString;
       const larray: TRpLineInfoArray; Alignment: integer; posy: integer;
-      aintdpix, aintdpiy: integer; RightToLeft: Boolean = False; ptFontSize: Integer = 0);
+      aintdpix, aintdpiy: integer; RightToLeft: Boolean = False; ptFontSize: Double = 0);
     procedure TextRectHtml(Canvas: TCanvas; ARect: TRect; Text: Widestring;
       Alignment: integer; Clipping: boolean; Wordbreak: boolean;
       Rotation: integer; BaseFontStyle: integer; drawbackground: boolean;
       BackColor: TColor; adpix: integer = 0; adpiy: integer = 0;
-      IsHtml: Boolean = True; RightToLeft: Boolean = False; ptFontSize: Integer = 0);
+      IsHtml: Boolean = True; RightToLeft: Boolean = False; ptFontSize: Double = 0);
     procedure TextRectJustify(Canvas:TCanvas;ARect: TRect; Text: Widestring;
                         Alignment: integer; Clipping: boolean;Wordbreak:boolean;
                         Rotation:integer;RightToLeft:Boolean;drawbackground:Boolean;backcolor:TColor;
-                        adpix: integer = 0; adpiy: integer = 0; IsHtml: Boolean = False; ptFontSize: Integer = 0);
+                        adpix: integer = 0; adpiy: integer = 0; IsHtml: Boolean = False; ptFontSize: Double = 0);
 {$IFNDEF MSWINDOWS}
     // Lays the text out exactly as TRpPDFCanvas.TextRect does (same shaper,
     // line breaks, alignment, justification and clipping) and paints the
@@ -275,7 +275,7 @@ type
     procedure EngineTextRect(Canvas: TCanvas; ARect: TRect; Text: WideString;
       Alignment: integer; Clipping, Wordbreak: boolean; Rotation: integer;
       RightToLeft, IsHtml, drawbackground: boolean; BackColor: TColor;
-      adpix, adpiy, ptFontSize: integer);
+      adpix, adpiy: integer; ptFontSize: Double);
 {$ENDIF}
     procedure GraphicExtent(Stream:TMemoryStream;var extent:TPoint;dpi:integer);override;
     procedure SetOrientation(Orientation:TRpOrientation);  override;
@@ -1036,7 +1036,7 @@ begin
  end;
  Canvas.Font.Name:=atext.WFontName;
  Canvas.Font.Style:=CLXIntegerToFontStyle(atext.FontStyle);
- Canvas.Font.Size:=atext.FontSize;
+ SetFontSizeDecimal(Canvas.Font,atext.FontSize);
  Canvas.Font.Color:=CLXColorToVCLColor(atext.FontColor);
  // Find device font
 // if devicefonts then
@@ -1256,7 +1256,7 @@ begin
     Canvas.Font.Color:=CLXColorToVCLColor(Obj.FontColor);
     Canvas.Font.Style:=CLXIntegerToFontStyle(obj.FontStyle);
     Canvas.Font.Size:=Obj.FontSize;
-    Canvas.Font.Height:=-Round(Obj.FontSize * dpiy / 72);
+    Canvas.Font.Height:=-Round(RpMetaFontSize(Obj) * dpiy / 72);
     try
     if (obj.FontRotation<>0)
 {$IFDEF MSWINDOWS}
@@ -1271,7 +1271,7 @@ begin
      Canvas.Font.Orientation:=obj.FontRotation;
      //Canvas.Font.Handle:=FindRotatedFont(Canvas.Handle,Canvas.Font,obj.FontRotation);
      // Moves the print position
-     fsize:=Obj.FontSize/72*dpiy;
+     fsize:=RpMetaFontSize(Obj)/72*dpiy;
      posx:=posx-Round(fsize*sin(rotrad));
      posy:=posy+Round(fsize-fsize*cos(rotrad));
     end
@@ -1318,14 +1318,14 @@ begin
      begin
        TextRectHtml(Canvas, rec, astring, obj.AlignMent, obj.CutText, obj.WordWrap,
          obj.FontRotation, obj.FontStyle, drawbackground, abackcolor,
-         dpix, dpiy, true, obj.RightToLeft, obj.FontSize);
+         dpix, dpiy, true, obj.RightToLeft, RpMetaFontSize(obj));
      end
      else if (UseExactPdfText and (obj.FontRotation = 0) and
               ((obj.Alignment and AlignmentFlags_AlignHJustify) = 0)) then
      begin
        TextRectHtml(Canvas, rec, astring, obj.AlignMent, obj.CutText, obj.WordWrap,
          obj.FontRotation, obj.FontStyle, drawbackground, abackcolor,
-         dpix, dpiy, false, obj.RightToLeft, obj.FontSize);
+         dpix, dpiy, false, obj.RightToLeft, RpMetaFontSize(obj));
      end
      else
      begin
@@ -1335,7 +1335,7 @@ begin
        // the same layout: the former "native" branch was identical to this one.
        TextRectJustify(Canvas, rec, astring, obj.AlignMent, obj.CutText, obj.WordWrap,
          obj.FontRotation, obj.RightToLeft, drawbackground, abackcolor,
-         dpix, dpiy, false, obj.FontSize);
+         dpix, dpiy, false, RpMetaFontSize(obj));
      end;
 
     end;
@@ -1607,7 +1607,7 @@ end;
 
 procedure TRpGDIDriver.DrawGlyphRuns(Canvas: TCanvas; const linfo: TRpLineInfo;
   const allPixPos, allDx: TIntegerDynArray; nposy: integer; aintdpiy: integer;
-  BaseFontStyle: integer; ptFontSize: Integer = 0);
+  BaseFontStyle: integer; ptFontSize: Double = 0);
 var
   k: integer;
   glyphCount: integer;
@@ -1616,11 +1616,11 @@ var
   runGlyphs: array of Word;
   runDx: array of Integer;
   runFontFamily: string;
-  runFontSize: Single;
+  runFontSize: Double;
   runColor: Integer;
   runHasColor: Boolean;
   origFontName: string;
-  origFontSize: Integer;
+  origFontSize: Double;
   origFontColor: TColor;
   origFontStyle: TFontStyles;
   runFirstGlyph: Integer;
@@ -1630,7 +1630,7 @@ var
   pixY: Integer;
 {$ENDIF}
   gFontFamily: string;
-  gFontSize: Single;
+  gFontSize: Double;
   gColor: Integer;
   gHasColor: Boolean;
 
@@ -1784,7 +1784,7 @@ end;
 // letters of its fonts over the baseline (TRpPDFCanvas.TextBackgrounds). Only
 // Windows draws with GDI: the engine renderer paints them elsewhere
 procedure TRpGDIDriver.DrawGlyphBackgrounds(Canvas: TCanvas; const linfo: TRpLineInfo;
-  const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle, ptFontSize: integer);
+  const allPixPos, allDx: TIntegerDynArray; nposy, aintdpiy, BaseFontStyle: integer; ptFontSize: Double);
 {$IFDEF MSWINDOWS}
 var
   i, first, baseline: integer;
@@ -1870,7 +1870,7 @@ end;
 
 procedure TRpGDIDriver.TextRectJustifyGlyphs(Canvas: TCanvas; const ARect: TRect; Text: WideString;
   const larray: TRpLineInfoArray; Alignment: integer; posy: integer;
-  aintdpix, aintdpiy: integer; RightToLeft: Boolean; ptFontSize: Integer = 0);
+  aintdpix, aintdpiy: integer; RightToLeft: Boolean; ptFontSize: Double = 0);
 var
   i, index: integer;
   posx, currpos, alinedif, alinesize: integer;
@@ -2006,7 +2006,7 @@ procedure TRpGDIDriver.TextRectHtml(Canvas: TCanvas; ARect: TRect; Text: Widestr
   Alignment: integer; Clipping: boolean; Wordbreak: boolean;
   Rotation: integer; BaseFontStyle: integer; drawbackground: boolean;
   BackColor: TColor; adpix: integer = 0; adpiy: integer = 0;
-  IsHtml: Boolean = True; RightToLeft: Boolean = False; ptFontSize: Integer = 0);
+  IsHtml: Boolean = True; RightToLeft: Boolean = False; ptFontSize: Double = 0);
 var
   recsize: TRect;
   i, lineAlign: integer;
@@ -2217,7 +2217,7 @@ end;
 procedure TRpGDIDriver.TextRectJustify(Canvas:TCanvas;ARect: TRect; Text: Widestring;
                        Alignment: integer; Clipping: boolean;Wordbreak:boolean;
                        Rotation:integer;RightToLeft:Boolean;drawbackground:Boolean;backcolor:TColor;
-                        adpix: integer = 0; adpiy: integer = 0; IsHtml: Boolean = False; ptFontSize: Integer = 0);
+                        adpix: integer = 0; adpiy: integer = 0; IsHtml: Boolean = False; ptFontSize: Double = 0);
 var
  recsize:TRect;
  i,index:integer;
@@ -2501,7 +2501,7 @@ type
   TRpPaintFont = record
     Family: string;
     Bold, Italic: Boolean;
-    SizePt: Integer;
+    SizePt: Double;
     FileName: string;
     FaceIndex: Integer;
   end;
@@ -3144,7 +3144,7 @@ var
   shaped: Boolean;
   ascent, linespacing, leading: integer;
   baseFamily: string;
-  baseSize: integer;
+  baseSize: Double;
   baseColor: TColor;
   baseBold, baseItalic: Boolean;
   ox, baseline, cursor, w: Double;
@@ -3207,7 +3207,7 @@ begin
     if pc.PDFConformance > PDF_1_4 then
       ascent := Round(ascent * baseSize * 20 * 1.1 / 1000)
     else
-      ascent := baseSize * 20;
+      ascent := Round(baseSize * 20);
   end;
   if Rotation <> 0 then
   begin
@@ -3256,7 +3256,7 @@ begin
         gFont.Bold := (gStyle and 1) > 0;
         gFont.Italic := (gStyle and 2) > 0;
         if g.HasFontSize then
-          gFont.SizePt := Round(g.FontSize)
+          gFont.SizePt := g.FontSize
         else
           gFont.SizePt := baseSize;
         if g.HasColor then
@@ -3452,7 +3452,7 @@ end;
 procedure TRpGDIDriver.EngineTextRect(Canvas: TCanvas; ARect: TRect; Text: WideString;
   Alignment: integer; Clipping, Wordbreak: boolean; Rotation: integer;
   RightToLeft, IsHtml, drawbackground: boolean; BackColor: TColor;
-  adpix, adpiy, ptFontSize: integer);
+  adpix, adpiy: integer; ptFontSize: Double);
 var
   pc: TRpPDFCanvas;
   painter: TRpTextPainter;

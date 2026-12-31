@@ -167,7 +167,7 @@ implementation
 
 {$R *.dfm}
 
-uses rpmdfdesignvcl,rpmdfsectionintvcl, rpmdfmainvcl, rpmdundocue,
+uses rpvgraphutils,rpmdfdesignvcl,rpmdfsectionintvcl, rpmdfmainvcl, rpmdundocue,
  rpdrawitem,rpmdbarcode;
 
 type
@@ -2009,7 +2009,23 @@ begin
    TRpMaskEdit(NControl).DisplayMask:='##,##0.###';
   end
   else
-  if ((LTypes.Strings[i]=SRpSInteger) or (LTypes.Strings[i]=SRpSFontSize)) then
+  // Two decimals at most
+  if LTypes.Strings[i]=SRpSFontSize then
+  begin
+   Control:=TRpMaskEdit.Create(Self);
+   Control.Parent:=PRight;
+   TRpMaskEdit(Control).OnChange:=EditChange;
+   TRpMaskEdit(Control).EditType:=tecurrency;
+   TRpMaskEdit(Control).DisplayMask:='0.##';
+
+   NControl:=TRpMaskEdit.Create(Self);
+   NControl.Parent:=apage.PRight;
+   TRpMaskEdit(NControl).OnChange:=EditChange;
+   TRpMaskEdit(NControl).EditType:=tecurrency;
+   TRpMaskEdit(NControl).DisplayMask:='0.##';
+  end
+  else
+  if LTypes.Strings[i]=SRpSInteger then
   begin
    Control:=TRpMaskEdit.Create(Self);
    Control.Parent:=PRight;
@@ -2831,6 +2847,7 @@ var
  index:integer;
  aitem:TRpSizeInterface;
  gid:Integer;
+ fontsize:double;
 begin
  if FSelectedItems.Count<2 then
  begin
@@ -2841,7 +2858,8 @@ begin
   aitem:=TRpSizeInterface(FSelectedItems.Objects[0]);
  end;
  TFRpObjInspVCL(Owner).FontDialog1.Font.Name:=aitem.GetProperty(SRpSWFontName);
- TFRpObjInspVCL(Owner).FontDialog1.Font.Size:= StrToInt(aitem.GetProperty(SRpSFontSize));
+ fontsize:=RpDisplayToFontSize(aitem.GetProperty(SRpSFontSize),10);
+ SetFontSizeDecimal(TFRpObjInspVCL(Owner).FontDialog1.Font,fontsize);
  TFRpObjInspVCL(Owner).FontDialog1.Font.Color:= StrToInt(aitem.GetProperty(SRpSFontColor));
  TFRpObjInspVCL(Owner).FontDialog1.Font.Style:=CLXIntegerToFontStyle(StrToInt(aitem.GetProperty(SrpSFontStyle)));
  if TFRpObjInspVCL(Owner).FontDialog1.Execute then
@@ -2855,8 +2873,10 @@ begin
   index:=LNames.IndexOf(SrpSFontSize);
   if index>=0 then
   begin
-   TRpMaskEdit(LControls.Objects[index]).Text:=IntToStr(TFRpObjInspVCL(Owner).FontDialog1.Font.Size);
-   TRpMaskEdit(LControls2.Objects[index]).Text:=IntToStr(TFRpObjInspVCL(Owner).FontDialog1.Font.Size);
+   fontsize:=RpFontSizeFromDialog(fontsize,Abs(TFRpObjInspVCL(Owner).FontDialog1.Font.Height)*72/
+    TFRpObjInspVCL(Owner).FontDialog1.Font.PixelsPerInch);
+   TRpMaskEdit(LControls.Objects[index]).Text:=RpFontSizeToDisplay(fontsize);
+   TRpMaskEdit(LControls2.Objects[index]).Text:=RpFontSizeToDisplay(fontsize);
   end;
   // Font color and style of every selected item, recorded as one undo group
   // (name/size are handled via EditChange)

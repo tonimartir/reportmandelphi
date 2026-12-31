@@ -775,7 +775,12 @@ begin
     storedOldValue := Unassigned;
   if (operation = otRemove) and VarIsNull(storedNewValue) then
     storedNewValue := Unassigned;
-  properties.Add(TChangeOperationItem.Create(propName, propType, storedOldValue, storedNewValue));
+  // The size of a font is an integer as always, or a number when it has decimals
+  if (propType = ptInteger) and SameText(propName, 'fontSize') and
+    ((VarType(storedOldValue) = varDouble) or (VarType(storedNewValue) = varDouble)) then
+    properties.Add(TChangeOperationItem.Create(propName, ptNumber, storedOldValue, storedNewValue))
+  else
+    properties.Add(TChangeOperationItem.Create(propName, propType, storedOldValue, storedNewValue));
   if properties.Count > 5 then
     expandedProperties := False;
 end;

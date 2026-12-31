@@ -612,7 +612,7 @@ begin
   aTextObj.Text:=Text;
  aTextObj.LFontName:=LFontName;
  aTextObj.WFontName:=WFontName;
- aTextObj.FontSize:=FontSize;
+ aTextObj.FontSize:=FontSizeDecimal;
  aTextObj.FontRotation:=FontRotation;
  aTextObj.FontStyle:=FontStyle;
  aTextObj.FontColor:=FontColor;
@@ -1078,7 +1078,7 @@ begin
  Result.Text:=GetText;
  Result.LFontName:=LFontName;
  Result.WFontName:=WFontName;
- Result.FontSize:=FontSize;
+ Result.FontSize:=FontSizeDecimal;
  Result.FontRotation:=FontRotation;
  Result.FontStyle:=FontStyle;
  Result.Type1Font:=integer(Type1Font);
@@ -1247,7 +1247,7 @@ begin
   Result.Text:=GetText;
  Result.LFontName:=LFontName;
  Result.WFontName:=WFontName;
- Result.FontSize:=FontSize;
+ Result.FontSize:=FontSizeDecimal;
  Result.FontRotation:=FontRotation;
  Result.FontStyle:=FontStyle;
  Result.Type1Font:=integer(Type1Font);

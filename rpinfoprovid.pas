@@ -41,7 +41,8 @@ type
    Name:TRpType1Font;
    WFontName:WideString;
    LFontName:WideString;
-   Size:integer;
+   // In points, with its decimals
+   Size:double;
    Color:integer;
    Italic:Boolean;
    Underline:boolean;

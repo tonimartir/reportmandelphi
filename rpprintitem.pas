@@ -141,6 +141,7 @@ type
    FWFontName:widestring;
    FLFontName:widestring;
    FFontSize:smallint;
+   FFontSizeHundredths:smallint;
    FFontRotation:smallint;
    FFontStyle:integer;
    FFontColor:integer;
@@ -169,12 +170,18 @@ type
    function GetPrintAlignMent:integer;
   protected
    procedure DefineProperties(Filer:TFiler);override;
+   procedure SetFontSize(Value:smallint);
+   procedure SetFontSizeHundredths(Value:smallint);
+   function GetFontSizeDecimal:double;
+   procedure SetFontSizeDecimal(Value:double);
   public
    constructor Create(AOwner:TComponent);override;
    destructor Destroy;override;
    function EvaluateHtmlExpressions(const text: WideString): WideString;
    property WFontName:widestring read FWFontName write FWFontName;
    property LFontName:widestring read FLFontName write FLFontName;
+   // The font size in points with its decimals, two at most
+   property FontSizeDecimal:double read GetFontSizeDecimal write SetFontSizeDecimal;
    property BidiMode:TRpBidiMode read GetBidiMode write SetBidiMode;
    property RightToLeft:Boolean read GetRightToLeft;
    property PrintAlignMent:Integer read GetPrintAlignMent;
@@ -182,7 +189,10 @@ type
    function GetItemProperty(const propName: string): Variant; override;
   published
    property Type1Font:TRpType1Font read FType1Font write FType1Font;
-   property FontSize:smallint read FFontSize write FFontSize default 10;
+   // Setting the whole points leaves the size without decimals. The hundredths of a point
+   // are saved after them, only when there are any
+   property FontSize:smallint read FFontSize write SetFontSize default 10;
+   property FontSizeHundredths:smallint read FFontSizeHundredths write SetFontSizeHundredths default 0;
    property FontRotation:smallint read FFontRotation write FFontRotation default 0;
    property FontStyle:integer read FFontStyle write FFontStyle default 0;
    property FontColor:integer read FFontColor write FFontColor default 0;
@@ -818,6 +828,27 @@ end;
 
 { TRpGenTextComponent - IPropertiesItem }
 
+procedure TRpGenTextComponent.SetFontSize(Value:smallint);
+begin
+ FFontSize:=Value;
+ FFontSizeHundredths:=0;
+end;
+
+procedure TRpGenTextComponent.SetFontSizeHundredths(Value:smallint);
+begin
+ FFontSizeHundredths:=RpFontSizeHundredths(Value);
+end;
+
+function TRpGenTextComponent.GetFontSizeDecimal:double;
+begin
+ Result:=RpJoinFontSize(FFontSize,FFontSizeHundredths);
+end;
+
+procedure TRpGenTextComponent.SetFontSizeDecimal(Value:double);
+begin
+ RpSplitFontSize(Value,FFontSize,FFontSizeHundredths);
+end;
+
 procedure TRpGenTextComponent.SetItemProperty(const propName: string; const value: Variant);
 begin
  if SameText(propName, 'WFontName') or SameText(propName, SRpSWFontName) then
@@ -832,7 +863,7 @@ begin
  end;
  if SameText(propName, 'FontSize') or SameText(propName, SRpSFontSize) then
  begin
-  FFontSize := value;
+  FontSizeDecimal := value;
   exit;
  end;
  if SameText(propName, 'FontColor') or SameText(propName, SRpSFontColor) then
@@ -947,7 +978,11 @@ begin
  end;
  if SameText(propName, 'FontSize') or SameText(propName, SRpSFontSize) then
  begin
-  Result := FFontSize;
+  // An integer as always, or a number when it has decimals
+  if FFontSizeHundredths=0 then
+   Result := FFontSize
+  else
+   Result := FontSizeDecimal;
   exit;
  end;
  if SameText(propName, 'FontColor') or SameText(propName, SRpSFontColor) then

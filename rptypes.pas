@@ -425,6 +425,24 @@ procedure GetBackStyleDescriptionsA(alist:TStrings);
 function StringToFontStep(cad:string):TRpSelectFontStep;
 function FontStepToString(fstep:TRpSelectFontStep):Widestring;
 function FontSizeToStep (asize:integer;select:TRpSelectFontStep):TRpFontStep;
+// The font size of a text, in points with two decimals at most (31-12-2026). The whole points
+// are stored where they always were, and the hundredths of a point apart and only when there
+// are any: a report without decimals is the same file as before, and an older version reads the
+// one that has them (.rep in XML, metafiles) and prints its whole points
+function RpJoinFontSize(ASize,AHundredths:integer):double;
+procedure RpSplitFontSize(AValue:double;out ASize,AHundredths:smallint);
+// The hundredths read from a file: 0 when they are not valid
+function RpFontSizeHundredths(AValue:integer):smallint;
+// A size as a number of a file: 8, 7.5 or 9.75, with a point in any country
+function RpFontSizeToText(AValue:double):string;
+// A size as the user reads and writes it, with the decimal separator of the country. Both a
+// point and a comma are read as the decimal separator
+function RpFontSizeToDisplay(AValue:double):string;
+function RpDisplayToFontSize(const AText:string;ADefault:double):double;
+// The size chosen in a font dialog, that gives it from a height in pixels: 8 points can come
+// back as 8.25, so only a half point is taken as a decimal, and the size the dialog was opened
+// with is kept when it comes back with the same height
+function RpFontSizeFromDialog(AOldSize,ANewSize:double):double;
 function GetPrinterEscapeStyleDriver(printerindex:TRpPrinterSelect):String;
 function GetPrinterEscapeOem(printerindex:TRpPrinterSelect):Boolean;
 function GetPrinterEscapeStyleOption(printerindex:TRpPrinterSelect):TRpPrinterEscapeStyle;
@@ -3764,6 +3782,76 @@ begin
  alist.Add(SRpStep10);
  alist.Add(SRpStep6);
  alist.Add(SRpStep5);
+end;
+
+function RpJoinFontSize(ASize,AHundredths:integer):double;
+begin
+ Result:=ASize;
+ if AHundredths<>0 then
+  Result:=ASize+AHundredths/100;
+end;
+
+procedure RpSplitFontSize(AValue:double;out ASize,AHundredths:smallint);
+var
+ total:integer;
+begin
+ if AValue<0 then
+  AValue:=0;
+ if AValue>High(smallint) then
+  AValue:=High(smallint);
+ total:=Trunc(AValue*100+0.5);
+ ASize:=total div 100;
+ AHundredths:=total mod 100;
+end;
+
+function RpFontSizeHundredths(AValue:integer):smallint;
+begin
+ Result:=0;
+ if (AValue>0) and (AValue<100) then
+  Result:=AValue;
+end;
+
+function RpFontSizeToText(AValue:double):string;
+var
+ size,hundredths:smallint;
+begin
+ RpSplitFontSize(AValue,size,hundredths);
+ Result:=IntToStr(size);
+ if hundredths=0 then
+  exit;
+ Result:=Result+'.'+IntToStr(hundredths div 10);
+ if (hundredths mod 10)<>0 then
+  Result:=Result+IntToStr(hundredths mod 10);
+end;
+
+function RpFontSizeToDisplay(AValue:double):string;
+begin
+ Result:=StringReplace(RpFontSizeToText(AValue),'.',
+  {$IFDEF DELPHI2009UP}FormatSettings.{$ENDIF}DecimalSeparator,[]);
+end;
+
+function RpDisplayToFontSize(const AText:string;ADefault:double):double;
+var
+ number:string;
+ code:integer;
+begin
+ number:=StringReplace(Trim(AText),',','.',[rfReplaceAll]);
+ Val(number,Result,code);
+ if code<>0 then
+  Result:=ADefault;
+end;
+
+function RpFontSizeFromDialog(AOldSize,ANewSize:double):double;
+const
+ HALF_PIXEL=72/96/2;
+begin
+ if Abs(ANewSize-AOldSize)<=HALF_PIXEL then
+  Result:=AOldSize
+ else
+ if Abs(Frac(ANewSize)-0.5)<0.005 then
+  Result:=Trunc(ANewSize)+0.5
+ else
+  Result:=Round(ANewSize);
 end;
 
 function FontSizeToStep(asize:integer;select:TRpSelectFontStep):TRpFontStep;

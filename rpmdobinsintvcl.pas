@@ -1381,7 +1381,7 @@ begin
  lhints.Add('refcommontext.html');
  lcat.Add(SRpText);
  if Assigned(lvalues) then
-  lvalues.Add(IntToStr(TRpGenTextComponent(printitem).FontSize));
+  lvalues.Add(RpFontSizeToDisplay(TRpGenTextComponent(printitem).FontSizeDecimal));
 
  // Font Color
  lnames.Add(SrpSFontColor);
@@ -1494,7 +1494,8 @@ begin
  end;
  if pname=SRpSFontSize then
  begin
-  TRpGenTextComponent(fprintitem).FontSize:=StrToInt(value);
+  TRpGenTextComponent(fprintitem).FontSizeDecimal:=RpDisplayToFontSize(value,
+   TRpGenTextComponent(fprintitem).FontSizeDecimal);
   Invalidate;
   exit;
  end;
@@ -1590,7 +1591,7 @@ begin
  end;
  if pname=SrpSFontSize then
  begin
-  Result:=IntToStr(TRpGenTextComponent(printitem).FontSize);
+  Result:=RpFontSizeToDisplay(TRpGenTextComponent(printitem).FontSizeDecimal);
   exit;
  end;
  if pname=SrpSFontStyle then

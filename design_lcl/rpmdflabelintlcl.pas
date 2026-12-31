@@ -289,7 +289,10 @@ begin
 
   Canvas.Font.Name := alabel.WFontName;
   Canvas.Font.Color := alabel.FontColor;
-  Canvas.Font.Size := Round(alabel.FontSize * Scale);
+  if alabel.FontSizeHundredths = 0 then
+    Canvas.Font.Size := Round(alabel.FontSize * Scale)
+  else
+    SetFontSizeDecimal(Canvas.Font, alabel.FontSizeDecimal * Scale);
   Canvas.Font.Style := CLXIntegerToFontStyle(alabel.FontStyle);
   DrawItemText(Canvas, alabel, alabel.Text, Width, Height);
 
@@ -565,7 +568,10 @@ begin
 
   Canvas.Font.Name := aexp.WFontName;
   Canvas.Font.Color := aexp.FontColor;
-  Canvas.Font.Size := Round(aexp.FontSize * Scale);
+  if aexp.FontSizeHundredths = 0 then
+    Canvas.Font.Size := Round(aexp.FontSize * Scale)
+  else
+    SetFontSizeDecimal(Canvas.Font, aexp.FontSizeDecimal * Scale);
   Canvas.Font.Style := CLXIntegerToFontStyle(aexp.FontStyle);
   DrawItemText(Canvas, aexp, aexp.Expression, Width, Height);
 

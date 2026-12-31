@@ -1698,7 +1698,7 @@ begin
   ltypes.Add(SRpSFontSize);
   lhints.Add('refcommontext.html');
   lcat.Add(SRpText);
-  if Assigned(lvalues) and Assigned(titem) then lvalues.Add(IntToStr(titem.FontSize));
+  if Assigned(lvalues) and Assigned(titem) then lvalues.Add(RpFontSizeToDisplay(titem.FontSizeDecimal));
 
   // Font Color
   lnames.Add(SrpSFontColor);
@@ -1813,7 +1813,7 @@ begin
   end;
   if pname = SrpSFontSize then
   begin
-    titem.FontSize := StrToIntDef(value, titem.FontSize);
+    titem.FontSizeDecimal := RpDisplayToFontSize(value, titem.FontSizeDecimal);
     Invalidate;
     Exit;
   end;
@@ -1891,7 +1891,7 @@ begin
   else if pname = SrpSLFontName then Result := titem.LFontName
   else if pname = SRpSType1Font then Result := Type1FontToText(titem.Type1Font)
   else if pname = SRpSFontStep then Result := FontStepToString(titem.PrintStep)
-  else if pname = SrpSFontSize then Result := IntToStr(titem.FontSize)
+  else if pname = SrpSFontSize then Result := RpFontSizeToDisplay(titem.FontSizeDecimal)
   else if pname = SrpSFontStyle then Result := IntToStr(titem.FontStyle)
   else if pname = SrpSFontColor then Result := IntToStr(titem.FontColor)
   else if pname = SrpSRightToLeft then Result := RpBidiModeToString(titem.BidiMode)
