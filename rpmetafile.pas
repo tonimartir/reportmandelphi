@@ -77,10 +77,15 @@ const
  RpSignature2_4:string='RPMETAFILE09'+chr(0);
  RpSignature2_2:string='RPMETAFILE07'+chr(0);
  RpSignature3_0:string='RPMETAFILE30'+chr(0);
+ // Version 4.0: the one of the .Net and TypeScript engines when there are annotations (3.0 header)
+ RpSignature4_0:string='RPMETAFILE40'+chr(0);
  // Version 4.1: 3.0 header plus a PrinterFonts byte (same signature and byte
  // position the C# engine uses), written only when PrinterFonts=rppfontsrecalculate
  // so legacy files stay byte-identical.
  RpSignature4_1:string='RPMETAFILE41'+chr(0);
+ // The mark of a page: how the records of its objects are written (TRpMetafilePage.LoadObjects)
+ RP_MARK_RECORDS=$524D0000;
+ RP_MARK_WIDE=$0100;
 const
  FIRST_ALLOCATION_OBJECTS=50;
  FIRST_ALLOCATED_WIDESTRING=1000;
@@ -88,7 +93,7 @@ type
  TMetaFileWorkProgress=procedure (Sender:TObject;records,pagecount:integer;var docancel:boolean) of object;
  TMetaFileProgressText=function:widestring of object;
 
- TMetaFileVersion=(MetaVersion2_2,MetaVersion2_4,MetaVersion3_0,MetaVersion4_1);
+ TMetaFileVersion=(MetaVersion2_2,MetaVersion2_4,MetaVersion3_0,MetaVersion4_0,MetaVersion4_1);
  TStopWork=procedure of object;
  TWorkAsyncError=procedure (amessage:string) of object;
  TRequestPageEvent=function (pageindex:integer):boolean of object;
@@ -328,6 +333,8 @@ type
    FMemStream:TMemoryStream;
    FIntStream:TMemoryStream;
    FMark:Integer;
+   // What was read after the objects when their size had to be found out: ReadBytes gives it first
+   FReadAhead:array of Byte;
    FOrientation:TRpOrientation;
    FPageSizeqt:TPageSizeQt;
    FMetafile:TRpMetafileReport;
@@ -336,6 +343,8 @@ type
 //   FStringList:TStringList;
    function GetObject(index:integer):TRpMetaObject;
    procedure NewWideString(var position,size:integer;const text:widestring);
+   function ReadBytes(Stream:TStream;var buf;count:integer):integer;
+   procedure LoadObjects(Stream:TStream;objcount:integer);
   public
    procedure LoadFromStream(Stream:TStream);
    procedure SaveToStream(Stream:TStream);
@@ -1312,6 +1321,9 @@ begin
    if (bufstring=rpSignature3_0) then
     Result:=true
    else
+   if (bufstring=rpSignature4_0) then
+    Result:=true
+   else
     if (bufstring=rpSignature4_1) then
      Result:=true;
  end
@@ -1385,6 +1397,9 @@ begin
   else
   if bufstring=RpSignature3_0 then
    FVersion:=MetaVersion3_0
+  else
+  if bufstring=RpSignature4_0 then
+   FVersion:=MetaVersion4_0
   else
   if bufstring=RpSignature4_1 then
    FVersion:=MetaVersion4_1
@@ -1595,6 +1610,8 @@ begin
  // Save all objects
  separator:=integer(rpFObject);
  Stream.Write(separator,sizeof(separator));
+ // How the records are written, for any engine to read them (see LoadObjects)
+ FMark:=RP_MARK_RECORDS or RP_MARK_WIDE or sizeof(TRpMetaObject);
  Stream.Write(FMark,sizeof(FMark));
  intor:=integer(forientation);
  Stream.Write(intor,sizeof(intor));
@@ -1654,6 +1671,297 @@ begin
 {$ENDIF}
 end;
 
+{ The records of the objects of a page. Every engine writes the ones it has in memory, and they are
+ not the same (31-12-2026):
+
+  66 bytes   without annotations: Delphi before 2025, .Net and TypeScript (versions 2.4 and 3.0)
+  74 bytes   with annotations: Delphi in 2025 (version 3.0), .Net and TypeScript (4.0 and 4.1)
+  75 bytes   and with the HTML flag at the end: Delphi since 2026 (versions 3.0 and 4.1)
+
+ In a text, Delphi writes the alignment in four bytes and .Net and TypeScript in two, so what is after
+ it is two bytes further. Delphi changed the size of its records without changing the version, so it
+ could not read the metafiles of the other engines, nor its own ones of before.
+
+ The mark of the page, that was zero and nobody looked at, says now how they are written. Without it
+ (a metafile of an older version) it is found out from the version and from the records themselves }
+const
+ // The most a pool can take when a record is being recognized
+ MAX_POOL_SIZE=$4000000;
+
+type
+ TRpRecordBytes=array of Byte;
+
+function RecordInt(const buf:TRpRecordBytes;index:integer):integer;
+begin
+ Result:=integer(cardinal(buf[index]) or (cardinal(buf[index+1]) shl 8) or
+  (cardinal(buf[index+2]) shl 16) or (cardinal(buf[index+3]) shl 24));
+end;
+
+// Where the fields of its type begin in a record: after its place, its annotation and its type
+function RecordFields(size:integer):integer;
+begin
+ if size=66 then
+  Result:=17
+ else
+  Result:=25;
+end;
+
+// Whether what is at a position can be a record of a size. What is not read yet does not count
+function IsRecord(const buf:TRpRecordBytes;index,size:integer):boolean;
+const
+ MAX_TWIPS=2000000;
+var
+ fields,i,position,len:integer;
+begin
+ Result:=true;
+ fields:=index+RecordFields(size);
+ if fields+26>Length(buf) then
+  exit;
+ Result:=false;
+ for i:=0 to 3 do
+ begin
+  if Abs(Int64(RecordInt(buf,index+i*4)))>MAX_TWIPS then
+   exit;
+ end;
+ case buf[fields-1] of
+  integer(rpMetaText):
+   begin
+    // The text and the names of its two fonts: a name is never empty
+    for i:=0 to 2 do
+    begin
+     position:=RecordInt(buf,fields+i*8);
+     len:=RecordInt(buf,fields+i*8+4);
+     if (position<1) or (len<0) or (position>MAX_POOL_SIZE) or (len>MAX_POOL_SIZE) then
+      exit;
+     if (i=2) and ((len=0) or (len>1000)) then
+      exit;
+    end;
+    if (buf[fields+24]+buf[fields+25]*256)>1638 then
+     exit;
+   end;
+  integer(rpMetaDraw):
+   begin
+    if (cardinal(RecordInt(buf,fields))>255) or (cardinal(RecordInt(buf,fields+4))>255) or
+     (cardinal(RecordInt(buf,fields+12))>255) then
+     exit;
+   end;
+  integer(rpMetaImage):
+   begin
+    if cardinal(RecordInt(buf,fields+4))>255 then
+     exit;
+   end;
+  integer(rpMetaPolygon):
+   begin
+    if (cardinal(RecordInt(buf,fields))>255) or (cardinal(RecordInt(buf,fields+8))>255) then
+     exit;
+   end;
+  // The barcodes of a text printer (.Net) are the last type
+  integer(rpMetaExport),integer(rpMetaExport)+1:
+   begin
+    if (RecordInt(buf,fields)<0) or (RecordInt(buf,fields+4)<0) then
+     exit;
+   end;
+  else
+   exit;
+ end;
+ Result:=true;
+end;
+
+function AreRecords(const buf:TRpRecordBytes;count,size:integer):boolean;
+var
+ i:integer;
+begin
+ Result:=true;
+ i:=0;
+ while Result and (i<count) do
+ begin
+  Result:=IsRecord(buf,i*size,size);
+  inc(i);
+ end;
+end;
+
+// Whether the pool of the strings can have the size at a position, after a single record
+function IsPoolSize(const buf:TRpRecordBytes;index:integer):boolean;
+var
+ poolsize,i,last:integer;
+begin
+ poolsize:=RecordInt(buf,index);
+ Result:=(poolsize>=0) and (poolsize<=MAX_POOL_SIZE) and ((poolsize and 1)=0);
+ if Result and (buf[24]=integer(rpMetaText)) then
+ begin
+  for i:=0 to 2 do
+  begin
+   last:=RecordInt(buf,25+i*8)+RecordInt(buf,29+i*8)-1;
+   Result:=Result and (last*2<=poolsize);
+  end;
+ end;
+end;
+
+// Whether the texts of records of 66 bytes, all of them read, have the alignment in four bytes
+function AreWideTexts(const buf:TRpRecordBytes;count:integer):boolean;
+var
+ i,fields,last:integer;
+ windowsfirst,linuxfirst:boolean;
+begin
+ // This engine keeps the name of the Windows font after the text, and .Net the one of the Linux font
+ for i:=0 to count-1 do
+ begin
+  fields:=i*66+17;
+  if buf[fields-1]<>integer(rpMetaText) then
+   continue;
+  last:=RecordInt(buf,fields)+RecordInt(buf,fields+4);
+  linuxfirst:=RecordInt(buf,fields+8)=last;
+  windowsfirst:=RecordInt(buf,fields+16)=last;
+  if linuxfirst<>windowsfirst then
+  begin
+   Result:=windowsfirst;
+   exit;
+  end;
+ end;
+ // What the older versions of this engine wrote, if nothing says another thing
+ Result:=true;
+ for i:=0 to count-1 do
+ begin
+  fields:=i*66+17;
+  if buf[fields-1]<>integer(rpMetaText) then
+   continue;
+  // The high part of the alignment is always zero: here .Net has the word wrap and right to left.
+  // Then the word wrap, or the print step of .Net
+  if (buf[fields+44]<>0) or (buf[fields+45]<>0) or (buf[fields+46]>1) then
+  begin
+   Result:=false;
+   exit;
+  end;
+  // Only in .Net (HTML), or right to left without word wrap
+  if (buf[fields+47]<>0) and (buf[fields+46]=0) then
+   Result:=false;
+ end;
+end;
+
+function TRpMetafilePage.ReadBytes(Stream:TStream;var buf;count:integer):integer;
+var
+ p:PByte;
+begin
+ Result:=0;
+ if count<=0 then
+  exit;
+ p:=@buf;
+ while (Result<count) and (Result<Length(FReadAhead)) do
+ begin
+  p^:=FReadAhead[Result];
+  inc(p);
+  inc(Result);
+ end;
+ if Result>0 then
+  FReadAhead:=Copy(FReadAhead,Result,Length(FReadAhead));
+ if Result<count then
+  Result:=Result+Stream.Read(p^,count-Result);
+end;
+
+procedure TRpMetafilePage.LoadObjects(Stream:TStream;objcount:integer);
+var
+ buf:TRpRecordBytes;
+ size,i,index,fields:integer;
+ wide:boolean;
+
+ procedure ReadUntil(total:integer);
+ var
+  have:integer;
+ begin
+  have:=Length(buf);
+  if total<=have then
+   exit;
+  SetLength(buf,total);
+  if Stream.Read(buf[have],total-have)<>(total-have) then
+   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' ObjectArraySize',Stream.Position,0);
+ end;
+
+begin
+ SetLength(FReadAhead,0);
+ if objcount=0 then
+  exit;
+ SetLength(buf,0);
+ if (cardinal(FMark) and $FFFF0000)=RP_MARK_RECORDS then
+ begin
+  size:=FMark and $FF;
+  wide:=(FMark and RP_MARK_WIDE)<>0;
+  if not (size in [66,74,75]) then
+   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' Mark',Stream.Position,0);
+ end
+ else
+ begin
+  ReadUntil(objcount*66);
+  if (FVersion<=MetaVersion2_4) or ((FVersion=MetaVersion3_0) and AreRecords(buf,objcount,66)) then
+  begin
+   size:=66;
+   wide:=(FVersion<=MetaVersion2_4) and AreWideTexts(buf,objcount);
+  end
+  else
+  begin
+   size:=75;
+   if FVersion=MetaVersion4_0 then
+    size:=74
+   else
+   if objcount>1 then
+   begin
+    if (not AreRecords(buf,objcount,75)) and AreRecords(buf,objcount,74) then
+     size:=74;
+   end
+   else
+   begin
+    // A single record does not say where it ends, but the size of the pool is after it. With
+    // records of 74 bytes this reads one more
+    ReadUntil(75+sizeof(integer));
+    if not IsPoolSize(buf,75) then
+     size:=74;
+   end;
+   // This engine writes the version 3.0, and the others the 4.0 and the 4.1
+   wide:=(size=75) or (FVersion=MetaVersion3_0);
+  end;
+ end;
+ ReadUntil(objcount*size);
+ if Length(buf)>objcount*size then
+ begin
+  SetLength(FReadAhead,Length(buf)-objcount*size);
+  Move(buf[objcount*size],FReadAhead[0],Length(FReadAhead));
+ end;
+ if (size=sizeof(TRpMetaObject)) and wide then
+ begin
+  Move(buf[0],FObjects[0],objcount*size);
+  exit;
+ end;
+ for i:=0 to objcount-1 do
+ begin
+  index:=i*size;
+  fields:=index+RecordFields(size);
+  FillChar(FObjects[i],sizeof(TRpMetaObject),0);
+  // Top, Left, Width and Height, and the annotation when there is one
+  Move(buf[index],FObjects[i].Top,fields-index-1);
+  FObjects[i].Metatype:=TRpMetaObjectType(buf[fields-1]);
+  if FObjects[i].Metatype<>rpMetaText then
+  begin
+   Move(buf[fields],FObjects[i].TextP,size-RecordFields(size));
+   continue;
+  end;
+  // From the text to the alignment, without its high part
+  Move(buf[fields],FObjects[i].TextP,44);
+  if wide then
+  begin
+   FObjects[i].WordWrap:=buf[fields+46]<>0;
+   FObjects[i].RightToLeft:=buf[fields+47]<>0;
+   FObjects[i].PrintStep:=TRpSelectFontStep(buf[fields+48]);
+  end
+  else
+  begin
+   FObjects[i].WordWrap:=buf[fields+44]<>0;
+   FObjects[i].RightToLeft:=buf[fields+45]<>0;
+   FObjects[i].PrintStep:=TRpSelectFontStep(buf[fields+46]);
+   FObjects[i].IsHtml:=buf[fields+47]<>0;
+   FObjects[i].FontSizeHundredths:=buf[fields+48];
+  end;
+ end;
+end;
+
 procedure TRpMetafilePage.LoadFromStream(Stream:TStream);
 var
  separator:integer;
@@ -1707,7 +2015,7 @@ begin
    Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' Paper name',Stream.Position,0);
   for i:=0 to bytesread-1 do
   begin
-   fpagesizeqt.ForcePaperName[i]:=chr(abytes[0]);
+   fpagesizeqt.ForcePaperName[i]:=chr(abytes[i]);
   end;
   bytesread:=Stream.Read(fpagesizeqt.Duplex,sizeof(fpagesizeqt.Duplex));
   if (bytesread<>sizeof(fpagesizeqt.Duplex)) then
@@ -1725,23 +2033,9 @@ begin
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' ObjCount<0',Stream.Position,0);
  if High(FObjects)-1<objcount then
   SetLength(FObjects,objcount+1);
- // Read then whole array
- bytesread:=objcount*sizeof(TRpMetaObject);
- SetLength(abytes,bytesread);
- if bytesread>0 then
- begin
-  readed:=Stream.Read(abytes[0],bytesread);
-  if (bytesread<>readed) then
-   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' ObjectArraySize',Stream.Position,0);
- {$IFDEF DOTNETD}
-  System.Array.Copy(abytes,FObjects,bytesread);
- {$ENDIF}
- {$IFNDEF DOTNETD}
-  Move(abytes[0],FObjects[0],bytesread);
- {$ENDIF}
- end;
+ LoadObjects(Stream,objcount);
  // Read string pool
- if (sizeof(wsize)<>Stream.Read(wsize,sizeof(wsize))) then
+ if (sizeof(wsize)<>ReadBytes(Stream,wsize,sizeof(wsize))) then
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' StringPoolSize',Stream.Position,0);
  if wsize<0 then
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' StringPoolSize<0',Stream.Position,0);
@@ -1760,7 +2054,7 @@ begin
    // System.Array.Copy(abytes,FPool,wsize);
 {$ENDIF}
 {$IFNDEF DOTNETD}
-  if (wsize<>Stream.Read(abytes[0],wsize)) then
+  if (wsize<>ReadBytes(Stream,abytes[0],wsize)) then
    Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' StringPool',Stream.Position,0);
  // Copy the pool
   Move(abytes[0],FPool[1],wsize);
@@ -1768,7 +2062,7 @@ begin
  end;
  FPoolPos:=(wsize div 2)+1;
  // The Stream
- if (sizeof(asize)<>Stream.Read(asize,sizeof(asize))) then
+ if (sizeof(asize)<>ReadBytes(Stream,asize,sizeof(asize))) then
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' MemStreamSize',Stream.Position,0);
  if asize<0 then
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' MemStreamSize<0',Stream.Position,0);
@@ -1786,7 +2080,7 @@ begin
   if (asize<>readed) then
 {$ENDIF}
 {$IFNDEF DOTNETD}
-  readed:=Stream.Read(FMemStream.Memory^,asize);
+  readed:=ReadBytes(Stream,FMemStream.Memory^,asize);
   if (asize<>readed) then
 {$ENDIF}
   Raise ERpBadFileFormat.CreatePos(SrpStreamErrorPage+' MemStream readed:'

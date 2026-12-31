@@ -1,0 +1,831 @@
+# align41.del-nomark.rpmf
+pages 1 author Synthetic files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# align41.del.rpmf
+pages 1 author Synthetic files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# font-size-plain.del-2025.rpmf
+pages 1 author Synthetic files 0
+page 14
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 7774 3400 275 Expression 7.5|Arial|Helvetica 7 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 574 3400 275 Size 8.25 AVAWAY|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 7774 3400 275 Expression 8.25|Arial|Helvetica 8 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 574 3400 275 Size 9.75 AVAWAY|Arial|Helvetica 9 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 7774 3400 275 Expression 9.75|Arial|Helvetica 9 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 574 3400 275 Size 10.01 AVAWAY|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 7774 3400 275 Expression 10.01|Arial|Helvetica 10 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 574 3400 275 Size 13.5 AVAWAY|Arial|Helvetica 13 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 7774 3400 275 Expression 13.5|Arial|Helvetica 13 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 574 3400 275 Size 0.5 AVAWAY|Arial|Helvetica 0 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 7774 3400 275 Expression 0.5|Arial|Helvetica 0 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4574 3574 2500 275 rotated text|Arial|Helvetica 9 r300 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3574 5974 3400 1400 The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs: AVAWAY To Ty LT. Sphinx of black quartz, judge my vow, while the office staff file their affidavits and fluffy waffles.|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al3 ww1 rtl0 ps0 html0
+# font-size-plain.del-nomark.rpmf
+pages 1 author Synthetic files 0
+page 14
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 7774 3400 275 Expression 7.5|Arial|Helvetica 7.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 574 3400 275 Size 8.25 AVAWAY|Arial|Helvetica 8.25 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 7774 3400 275 Expression 8.25|Arial|Helvetica 8.25 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 574 3400 275 Size 9.75 AVAWAY|Arial|Helvetica 9.75 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 7774 3400 275 Expression 9.75|Arial|Helvetica 9.75 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 574 3400 275 Size 10.01 AVAWAY|Arial|Helvetica 10.01 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 7774 3400 275 Expression 10.01|Arial|Helvetica 10.01 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 574 3400 275 Size 13.5 AVAWAY|Arial|Helvetica 13.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 7774 3400 275 Expression 13.5|Arial|Helvetica 13.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 574 3400 275 Size 0.5 AVAWAY|Arial|Helvetica 0.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 7774 3400 275 Expression 0.5|Arial|Helvetica 0.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4574 3574 2500 275 rotated text|Arial|Helvetica 9.5 r300 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3574 5974 3400 1400 The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs: AVAWAY To Ty LT. Sphinx of black quartz, judge my vow, while the office staff file their affidavits and fluffy waffles.|Arial|Helvetica 7.75 r0 s0 t0 c0 b16777215 tr1 cut0 al3 ww1 rtl0 ps0 html0
+# font-size-plain.del-old09.rpmf
+pages 1 author  files 0
+page 14
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 7774 3400 275 Expression 7.5|Arial|Helvetica 7 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 574 3400 275 Size 8.25 AVAWAY|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 7774 3400 275 Expression 8.25|Arial|Helvetica 8 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 574 3400 275 Size 9.75 AVAWAY|Arial|Helvetica 9 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 7774 3400 275 Expression 9.75|Arial|Helvetica 9 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 574 3400 275 Size 10.01 AVAWAY|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 7774 3400 275 Expression 10.01|Arial|Helvetica 10 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 574 3400 275 Size 13.5 AVAWAY|Arial|Helvetica 13 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 7774 3400 275 Expression 13.5|Arial|Helvetica 13 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 574 3400 275 Size 0.5 AVAWAY|Arial|Helvetica 0 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 7774 3400 275 Expression 0.5|Arial|Helvetica 0 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4574 3574 2500 275 rotated text|Arial|Helvetica 9 r300 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3574 5974 3400 1400 The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs: AVAWAY To Ty LT. Sphinx of black quartz, judge my vow, while the office staff file their affidavits and fluffy waffles.|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al3 ww1 rtl0 ps0 html0
+# font-size-plain.del.rpmf
+pages 1 author Synthetic files 0
+page 14
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 7774 3400 275 Expression 7.5|Arial|Helvetica 7.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 574 3400 275 Size 8.25 AVAWAY|Arial|Helvetica 8.25 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 7774 3400 275 Expression 8.25|Arial|Helvetica 8.25 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 574 3400 275 Size 9.75 AVAWAY|Arial|Helvetica 9.75 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 7774 3400 275 Expression 9.75|Arial|Helvetica 9.75 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 574 3400 275 Size 10.01 AVAWAY|Arial|Helvetica 10.01 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 7774 3400 275 Expression 10.01|Arial|Helvetica 10.01 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 574 3400 275 Size 13.5 AVAWAY|Arial|Helvetica 13.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 7774 3400 275 Expression 13.5|Arial|Helvetica 13.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 574 3400 275 Size 0.5 AVAWAY|Arial|Helvetica 0.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 7774 3400 275 Expression 0.5|Arial|Helvetica 0.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4574 3574 2500 275 rotated text|Arial|Helvetica 9.5 r300 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3574 5974 3400 1400 The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs: AVAWAY To Ty LT. Sphinx of black quartz, judge my vow, while the office staff file their affidavits and fluffy waffles.|Arial|Helvetica 7.75 r0 s0 t0 c0 b16777215 tr1 cut0 al3 ww1 rtl0 ps0 html0
+# font-size-plain.net.rpmf
+pages 1 author  files 0
+page 14
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 7774 3400 275 Expression 7.5|Arial|Helvetica 7.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 574 3400 275 Size 8.25 AVAWAY|Arial|Helvetica 8.25 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 894 7774 3400 275 Expression 8.25|Arial|Helvetica 8.25 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 574 3400 275 Size 9.75 AVAWAY|Arial|Helvetica 9.75 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1214 7774 3400 275 Expression 9.75|Arial|Helvetica 9.75 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 574 3400 275 Size 10.01 AVAWAY|Arial|Helvetica 10.01 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1534 7774 3400 275 Expression 10.01|Arial|Helvetica 10.01 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 574 3400 275 Size 13.5 AVAWAY|Arial|Helvetica 13.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1854 7774 3400 275 Expression 13.5|Arial|Helvetica 13.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 574 3400 275 Size 0.5 AVAWAY|Arial|Helvetica 0.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2174 7774 3400 275 Expression 0.5|Arial|Helvetica 0.5 r0 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4574 3574 2500 275 rotated text|Arial|Helvetica 9.5 r300 s4 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3574 5974 3400 1400 The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs: AVAWAY To Ty LT. Sphinx of black quartz, judge my vow, while the office staff file their affidavits and fluffy waffles.|Arial|Helvetica 7.75 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+# ft-html-align.del-2025.rpmf
+pages 1 author Synthetic files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html0
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html0
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html0
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html0
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html0
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html0
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+# ft-html-align.del-nomark.rpmf
+pages 1 author Synthetic files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# ft-html-align.del-old09.rpmf
+pages 1 author  files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html0
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html0
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html0
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html0
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html0
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html0
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html0
+# ft-html-align.del.rpmf
+pages 1 author Synthetic files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# ft-html-align.net-nomark.rpmf
+pages 1 author  files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# ft-html-align.net.rpmf
+pages 1 author  files 0
+page 11
+0 574 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 574 4174 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al4 ww1 rtl0 ps0 html1
+0 574 7774 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl0 ps0 html1
+0 3874 574 3300 3000 <p>The one of the item</p><p style="text-align:left">Left</p><p style="text-align:center">Centered in several lines, as wide as the box of the text lets them be</p><p align="right">To the right<br>with a line break</p><p style="text-align:justify">Justified is to the left, as it was in every HTML text until now</p><p style="text-align:start">Start</p><p style="text-align:end">End</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al1024 ww1 rtl0 ps0 html1
+0 3874 4174 3300 3000 <div align="center"><p>Inherited</p><p align="left">Own</p>text</div>after<center>Center <b>bold</b><h3>Heading</h3></center><h2 style="text-align:right">Title</h2><ul style="text-align:center"><li>first</li><li style="text-align:right">second</li></ul><table><tr><th align="center">Item</th><th align="right">Units</th></tr><tr><td>Lemons</td><td align="right">12</td></tr></table>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 3874 7774 3300 1200 <p>At the bottom</p><p style="text-align:center"><u>centered</u></p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al16 ww1 rtl0 ps0 html1
+0 5374 7774 1500 420 <p style="text-align:center">Clipped and centered, with more text than the box has room for</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut1 al0 ww1 rtl0 ps0 html1
+0 6774 9774 1300 600 <p>rotated</p><p style="text-align:right">right</p>|Arial|Helvetica 10 r900 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 574 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al2 ww1 rtl1 ps0 html1
+0 7174 4174 3300 1400 <p>مرحبا</p><p style="text-align:start">start بداية</p><p style="text-align:end">end نهاية</p><p style="text-align:center">وسط</p><p style="text-align:left">يسار</p>|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+0 7174 7774 3300 1400 <p>Before</p><p style="text-align:center;background-color:#1f4e9e;color:#ffffff"><u>White and underlined</u>, on a dark color and centered, in more than one line</p>After|Arial|Helvetica 10 r0 s0 t0 c0 b15790320 tr0 cut0 al0 ww1 rtl0 ps0 html1
+# ft-pdfa.del-nomark.rpmf
+pages 1 author Synthetic & <co> files 2
+page 5
+0 574 574 8000 275 PDF/A-3 document with embedded files|Arial|Helvetica 14 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1074 574 8000 275 Helvetica text is embedded too: AVAWAY €|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1474 574 8000 275 Courier type 1 text|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1874 574 8000 275 Ελληνικά 日本語 عربي|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 2274 574 5000 500 0 0 15790320 0 0 0
+# ft-pdfa.del.rpmf
+pages 1 author Synthetic & <co> files 2
+page 5
+0 574 574 8000 275 PDF/A-3 document with embedded files|Arial|Helvetica 14 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1074 574 8000 275 Helvetica text is embedded too: AVAWAY €|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1474 574 8000 275 Courier type 1 text|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1874 574 8000 275 Ελληνικά 日本語 عربي|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 2274 574 5000 500 0 0 15790320 0 0 0
+# ft-pdfa.net-nomark.rpmf
+pages 1 author Synthetic & <co> files 2
+page 5
+0 574 574 8000 275 PDF/A-3 document with embedded files|Arial|Helvetica 14 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1074 574 8000 275 Helvetica text is embedded too: AVAWAY €|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1474 574 8000 275 Courier type 1 text|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1874 574 8000 275 Ελληνικά 日本語 عربي|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 2274 574 5000 500 0 0 15790320 0 0 0
+# ft-pdfa.net.rpmf
+pages 1 author Synthetic & <co> files 2
+page 5
+0 574 574 8000 275 PDF/A-3 document with embedded files|Arial|Helvetica 14 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1074 574 8000 275 Helvetica text is embedded too: AVAWAY €|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1474 574 8000 275 Courier type 1 text|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1874 574 8000 275 Ελληνικά 日本語 عربي|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 2274 574 5000 500 0 0 15790320 0 0 0
+# one-text.del-2025.rpmf
+pages 1 author Synthetic files 0
+page 1
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# one-text.del-nomark.rpmf
+pages 1 author Synthetic files 0
+page 1
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# one-text.del-old09.rpmf
+pages 1 author  files 0
+page 1
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# one-text.del.rpmf
+pages 1 author Synthetic files 0
+page 1
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# one-text.net.rpmf
+pages 1 author  files 0
+page 1
+0 574 574 3400 275 Size 7.5 AVAWAY|Arial|Helvetica 7.5 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# syn-layout.net-41.rpmf
+pages 4 author Synthetic files 0
+page 66
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Blue Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1924 674 2200 275 Pomacanthus nauarchus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Habitat is around boulders, caves, coral ledges and crevices in shallow waters.  Swims alone or in groups.~~Its color changes dramatically from juvenile to adult.  The mature adult fish can startle divers by producing a powerful drumming or thumping sound intended to warn off predators.~~Edibility is good.~~Range is the entire Indo-Pacific region.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 11.81|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 1
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3514 574 3000 275 Total length 30.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 20 6 0 0 0 10 8421504
+0 3854 574 5000 275 Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 4164 574 10758 1154 0 1 16777215 0 0 12632256
+1 4164 2974 20 1154 7 1 16777215 0 0 0
+0 4214 674 2200 275 Ornate Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4214 3074 6000 250 Normally seen in pairs around dense coral areas from very shallow to moderate depths.  The butterflyfish feeds mainly on coral polyps and anemones.~~Edibility is poor.~~Range is Indo-Pacific from Sri Lanka to Polynesia.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 4214 9174 1000 275 7.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4214 10274 900 275 1|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 2
+0 5180 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5318 574 3000 275 Total length 19.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5618 574 10758 20 6 0 0 0 10 8421504
+0 5658 574 5000 275 Cod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5968 574 10758 1522 0 1 16777215 0 0 12632256
+1 5968 2974 20 1522 7 1 16777215 0 0 0
+0 6018 674 2200 275 Lunartail Rockcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6268 674 2200 275 Variola louti|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 3074 6000 250 Also known as the coronation trout.  It is found around coral reefs from shallow to very deep waters.  Feeds primarily on small fishes.~~Although this rockcod is considered a good game and food fish, the large ones may contain a toxin and should not be eaten.  There is no way to discern whether the fish contains toxin.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6018 9174 1000 275 31.50|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 10274 900 275 2|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 3
+0 7352 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7490 574 10758 1890 0 1 16777215 0 0 12632256
+1 7490 2974 20 1890 7 1 16777215 0 0 0
+0 7540 674 2200 275 Lingcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7540 3074 6000 250 Widely found from near the shore to very deep waters.  Young fish stay on sand or mud bottoms of bays and inshore areas.  The lingcod is a voracious predator, eating many different fishes and octopuses.~~This fish changes color when stressed.  The flesh color also changes, from a greenish hue when caught to white when cooked.~~Edibility is good; Lingcod is a popular sport and commercial fish.~~Range is Alaska to Northern Baja California.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7540 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7540 10274 900 275 3|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 4
+0 9242 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9380 574 10758 20 6 0 0 0 10 8421504
+0 9420 574 5000 275 Eel|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9730 574 10758 1890 0 1 16777215 0 0 12632256
+1 9730 2974 20 1890 7 1 16777215 0 0 0
+0 9780 674 2200 275 California Moray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 9780 3074 6000 250 This fish hides in a shallow-water lair with just its head protruding during the day.  At night it feeds on octopuses, crustaceans, and small fish close by.~~If caught, it will bite anything nearby with its large fang-like teeth.  Divers can be bitten by a moray eel when sticking their hands into crevices or holes in search of lobster or abalone.~~Edibility is good.~~Range is from Southern California to Southern Baja.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 9780 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9780 10274 900 275 4|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 5
+0 11482 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11620 574 3000 275 Total length 150.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11920 574 10758 20 6 0 0 0 10 8421504
+0 11960 574 5000 275 Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12270 574 10758 2074 0 1 16777215 0 0 12632256
+1 12270 2974 20 2074 7 1 16777215 0 0 0
+0 12320 674 2200 275 Bat Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12320 3074 6000 250 Also know as the grinder ray because of its flat grinding teeth used to crush its meal of crustaceans or invertebrates.  Inhabits bays, sloughs, and kelp beds with sandy bottoms.~~The bat ray digs up food with its wings and snout, and will even bite off overhanging ledges to get at prey.  It hunts singly or in groups.  When resting, it buries itself in sand with just the eyes protruding.~~Edibility is poor.~~Range is from Oregon to the Gulf of California.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12320 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12320 10274 900 275 5|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 6
+0 14206 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 1 records 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 38
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1890 0 1 16777215 0 0 12632256
+1 1274 2974 20 1890 7 1 16777215 0 0 0
+0 1324 674 2200 275 Spotted Eagle Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 Found in reef areas and sandy bottoms.  The spotted eagle ray has a poisonous spine on its tail and incredibly powerful jaws to crush oysters, clams, and numerous crustaceans.  Divers report large schools during breeding season.~~This ray is an active swimmer and often leaps into the air.  The slapping sound it makes on the water is thought to mark a territory.~~Edibility is poor.~~Range is throughout the tropics.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 7
+0 3026 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3164 574 3000 275 Total length 256.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3464 574 10758 20 6 0 0 0 10 8421504
+0 3504 574 5000 275 Scorpionfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 2074 0 1 16777215 0 0 12632256
+1 3814 2974 20 2074 7 1 16777215 0 0 0
+0 3864 674 2200 275 Firefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4114 674 2200 275 Pterois volitans|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 3074 6000 250 Also known as the turkeyfish.  Inhabits reef caves and crevices.  The firefish is usually stationary during the day, but feeds actively at night.  Favorite foods are crustaceans.~~The dorsal spines of the firefish are needle-like and contain venom.  They can inflict an extremely painful wound.~~Edibility is poor.~~Range is from Western Australia to Malaysia.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3864 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 10274 900 275 7|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 8
+0 5750 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5888 574 3000 275 Total length 38.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6188 574 10758 20 6 0 0 0 10 8421504
+0 6228 574 5000 275 Sculpin|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6538 574 10758 2074 0 1 16777215 0 0 12632256
+1 6538 2974 20 2074 7 1 16777215 0 0 0
+0 6588 674 2200 275 Cabezon|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6588 3074 6000 250 Often called the great marbled sculpin.  Found over rocky or shell-encrusted bottoms from shallow to moderately deep waters.  It feeds primarily on crustaceans and mollusks.~~The male cabezon will not budge while guarding its nest and can even be touched by divers.~~Edibility is good; the flesh is bluish-green but turns white when cooked.  The eggs of the cabezon are poisonous.~~Range is from Alaska to Central Baja.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6588 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6588 10274 900 275 8|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 9
+0 8474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 8612 574 3000 275 Total length 99.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 2 records 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 67
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Swell Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Inhabits shallow reef caves and crevices and kelp beds along the coast and offshore islands.  This shark feeds at night on fishes and crustaceans and is totally harmless to divers.~~For defense, the swell shark inflates its stomach with water to tightly lodge itself in a reef crevice.  ~~Edibility is poor.~~Range is from Monterey Bay to Acapulco.  Also found in Chile.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 40.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 10
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3514 574 10758 2074 0 1 16777215 0 0 12632256
+1 3514 2974 20 2074 7 1 16777215 0 0 0
+0 3564 674 2200 275 Nurse Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 3564 3074 6000 250 Frequently found under rock or reef ledges.  Carnivorous with well-developed organs for scent and vibration detection.~~Like all sharks, the nurse shark has a skeleton of cartilage rather than bone.  Instead of scales, its body is covered with tiny razor-sharp denticles.  The teeth are specialized forms of denticles.  Sharks must continually swim or will slowly sink because they have no air bladder.~~Edibility is poor.~~Range is from Rhode Island to Brazil, including the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3564 9174 1000 275 157.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3564 10274 900 275 10|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 11
+0 5450 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5588 574 3000 275 Total length 502.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5888 574 10758 20 6 0 0 0 10 8421504
+0 5928 574 5000 275 Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6238 574 10758 1522 0 1 16777215 0 0 12632256
+1 6238 2974 20 1522 7 1 16777215 0 0 0
+0 6288 674 2200 275 Red Emperor|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6538 674 2200 275 Lutjanus sebae|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 3074 6000 250 Called seaperch in Australia.  Inhabits the areas around lagoon coral reefs and sandy bottoms.~~The red emperor is a valuable food fish and considered a great sporting fish that fights with fury when hooked.  The flesh of an old fish is just as tender to eat as that of the very young.~~Range is from the Indo-Pacific to East Africa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6288 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 10274 900 275 11|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 12
+0 7622 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7760 574 10758 1890 0 1 16777215 0 0 12632256
+1 7760 2974 20 1890 7 1 16777215 0 0 0
+0 7810 674 2200 275 Yellowtail Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7810 3074 6000 250 Prefers to congregate in loose groups in the open water above reef areas.  Has well-developed teeth and usually feeds at night on small fishes, crustaceans, and plankton.~~The yellowtail snapper repeatedly snaps its jaws after it has been caught.  Divers have been injured by these fish.~~This is an excellent game fish with tenacious fighting ability and tasty flesh.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7810 9174 1000 275 29.53|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7810 10274 900 275 12|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 13
+0 9512 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9650 574 3000 275 Total length 135.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9950 574 10758 20 6 0 0 0 10 8421504
+0 9990 574 5000 275 Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 10300 574 10758 1338 0 1 16777215 0 0 12632256
+1 10300 2974 20 1338 7 1 16777215 0 0 0
+0 10350 674 2200 275 Atlantic Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 10350 3074 6000 250 Found in mid-water areas around reefs, wrecks and bridges.  The tiny, all-black juveniles drift motionless in the shallows, looking like leaves and pods of mangrove.~~Edibility is good.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 10350 9174 1000 275 35.43|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 10350 10274 900 275 13|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 14
+0 11500 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11638 574 3000 275 Total length 90.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11938 574 10758 20 6 0 0 0 10 8421504
+0 11978 574 5000 275 Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12288 574 10758 2442 0 1 16777215 0 0 12632256
+1 12288 2974 20 2442 7 1 16777215 0 0 0
+0 12338 674 2200 275 Clown Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12588 674 2200 275 Ballistoides conspicillum|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 3074 6000 250 Also known as the big spotted triggerfish.  Inhabits outer reef areas and feeds upon crustaceans and mollusks by crushing them with powerful teeth.  They are voracious eaters, and divers report seeing the clown triggerfish devour beds of pearl oysters.~~Do not eat this fish.  According to an 1878 account, "the poisonous flesh acts primarily upon the nervous tissue of the stomach, occasioning violent spasms of that organ, and shortly afterwards all the muscles of the body.  The frame becomes rocked with spasms, the tongue thickened, the eye fixed, the breathing laborious, and the patient expires in a paroxysm of extreme suffering."~~Not edible.~~Range is Indo-Pacific and East Africa to Somoa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12338 9174 1000 275 19.69|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 10274 900 275 14|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 15
+0 14592 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 14730 574 3000 275 Total length 50.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 15030 574 10758 20 6 0 0 0 10 8421504
+0 15070 574 5000 275 Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 3 records 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 17
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1338 0 1 16777215 0 0 12632256
+1 1274 2974 20 1338 7 1 16777215 0 0 0
+0 1324 674 2200 275 Giant Maori Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1574 674 2200 275 Cheilinus undulatus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 This is the largest of all the wrasse.  It is found in dense reef areas, feeding on a wide variety of mollusks, fishes, sea urchins, crustaceans, and other invertebrates. In spite of its immense size, divers find it a very wary fish.~~Edibility is considered poor.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 90.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 16
+0 2474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2612 574 3000 275 Total length 229.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# syn-layout.net-nomark.rpmf
+pages 4 author Synthetic files 0
+page 66
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Blue Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1924 674 2200 275 Pomacanthus nauarchus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Habitat is around boulders, caves, coral ledges and crevices in shallow waters.  Swims alone or in groups.~~Its color changes dramatically from juvenile to adult.  The mature adult fish can startle divers by producing a powerful drumming or thumping sound intended to warn off predators.~~Edibility is good.~~Range is the entire Indo-Pacific region.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 11.81|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 1
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3514 574 3000 275 Total length 30.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 20 6 0 0 0 10 8421504
+0 3854 574 5000 275 Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 4164 574 10758 1154 0 1 16777215 0 0 12632256
+1 4164 2974 20 1154 7 1 16777215 0 0 0
+0 4214 674 2200 275 Ornate Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4214 3074 6000 250 Normally seen in pairs around dense coral areas from very shallow to moderate depths.  The butterflyfish feeds mainly on coral polyps and anemones.~~Edibility is poor.~~Range is Indo-Pacific from Sri Lanka to Polynesia.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 4214 9174 1000 275 7.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4214 10274 900 275 1|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 2
+0 5180 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5318 574 3000 275 Total length 19.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5618 574 10758 20 6 0 0 0 10 8421504
+0 5658 574 5000 275 Cod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5968 574 10758 1522 0 1 16777215 0 0 12632256
+1 5968 2974 20 1522 7 1 16777215 0 0 0
+0 6018 674 2200 275 Lunartail Rockcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6268 674 2200 275 Variola louti|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 3074 6000 250 Also known as the coronation trout.  It is found around coral reefs from shallow to very deep waters.  Feeds primarily on small fishes.~~Although this rockcod is considered a good game and food fish, the large ones may contain a toxin and should not be eaten.  There is no way to discern whether the fish contains toxin.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6018 9174 1000 275 31.50|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 10274 900 275 2|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 3
+0 7352 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7490 574 10758 1890 0 1 16777215 0 0 12632256
+1 7490 2974 20 1890 7 1 16777215 0 0 0
+0 7540 674 2200 275 Lingcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7540 3074 6000 250 Widely found from near the shore to very deep waters.  Young fish stay on sand or mud bottoms of bays and inshore areas.  The lingcod is a voracious predator, eating many different fishes and octopuses.~~This fish changes color when stressed.  The flesh color also changes, from a greenish hue when caught to white when cooked.~~Edibility is good; Lingcod is a popular sport and commercial fish.~~Range is Alaska to Northern Baja California.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7540 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7540 10274 900 275 3|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 4
+0 9242 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9380 574 10758 20 6 0 0 0 10 8421504
+0 9420 574 5000 275 Eel|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9730 574 10758 1890 0 1 16777215 0 0 12632256
+1 9730 2974 20 1890 7 1 16777215 0 0 0
+0 9780 674 2200 275 California Moray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 9780 3074 6000 250 This fish hides in a shallow-water lair with just its head protruding during the day.  At night it feeds on octopuses, crustaceans, and small fish close by.~~If caught, it will bite anything nearby with its large fang-like teeth.  Divers can be bitten by a moray eel when sticking their hands into crevices or holes in search of lobster or abalone.~~Edibility is good.~~Range is from Southern California to Southern Baja.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 9780 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9780 10274 900 275 4|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 5
+0 11482 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11620 574 3000 275 Total length 150.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11920 574 10758 20 6 0 0 0 10 8421504
+0 11960 574 5000 275 Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12270 574 10758 2074 0 1 16777215 0 0 12632256
+1 12270 2974 20 2074 7 1 16777215 0 0 0
+0 12320 674 2200 275 Bat Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12320 3074 6000 250 Also know as the grinder ray because of its flat grinding teeth used to crush its meal of crustaceans or invertebrates.  Inhabits bays, sloughs, and kelp beds with sandy bottoms.~~The bat ray digs up food with its wings and snout, and will even bite off overhanging ledges to get at prey.  It hunts singly or in groups.  When resting, it buries itself in sand with just the eyes protruding.~~Edibility is poor.~~Range is from Oregon to the Gulf of California.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12320 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12320 10274 900 275 5|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 6
+0 14206 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 1 records 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 38
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1890 0 1 16777215 0 0 12632256
+1 1274 2974 20 1890 7 1 16777215 0 0 0
+0 1324 674 2200 275 Spotted Eagle Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 Found in reef areas and sandy bottoms.  The spotted eagle ray has a poisonous spine on its tail and incredibly powerful jaws to crush oysters, clams, and numerous crustaceans.  Divers report large schools during breeding season.~~This ray is an active swimmer and often leaps into the air.  The slapping sound it makes on the water is thought to mark a territory.~~Edibility is poor.~~Range is throughout the tropics.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 7
+0 3026 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3164 574 3000 275 Total length 256.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3464 574 10758 20 6 0 0 0 10 8421504
+0 3504 574 5000 275 Scorpionfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 2074 0 1 16777215 0 0 12632256
+1 3814 2974 20 2074 7 1 16777215 0 0 0
+0 3864 674 2200 275 Firefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4114 674 2200 275 Pterois volitans|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 3074 6000 250 Also known as the turkeyfish.  Inhabits reef caves and crevices.  The firefish is usually stationary during the day, but feeds actively at night.  Favorite foods are crustaceans.~~The dorsal spines of the firefish are needle-like and contain venom.  They can inflict an extremely painful wound.~~Edibility is poor.~~Range is from Western Australia to Malaysia.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3864 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 10274 900 275 7|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 8
+0 5750 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5888 574 3000 275 Total length 38.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6188 574 10758 20 6 0 0 0 10 8421504
+0 6228 574 5000 275 Sculpin|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6538 574 10758 2074 0 1 16777215 0 0 12632256
+1 6538 2974 20 2074 7 1 16777215 0 0 0
+0 6588 674 2200 275 Cabezon|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6588 3074 6000 250 Often called the great marbled sculpin.  Found over rocky or shell-encrusted bottoms from shallow to moderately deep waters.  It feeds primarily on crustaceans and mollusks.~~The male cabezon will not budge while guarding its nest and can even be touched by divers.~~Edibility is good; the flesh is bluish-green but turns white when cooked.  The eggs of the cabezon are poisonous.~~Range is from Alaska to Central Baja.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6588 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6588 10274 900 275 8|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 9
+0 8474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 8612 574 3000 275 Total length 99.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 2 records 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 67
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Swell Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Inhabits shallow reef caves and crevices and kelp beds along the coast and offshore islands.  This shark feeds at night on fishes and crustaceans and is totally harmless to divers.~~For defense, the swell shark inflates its stomach with water to tightly lodge itself in a reef crevice.  ~~Edibility is poor.~~Range is from Monterey Bay to Acapulco.  Also found in Chile.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 40.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 10
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3514 574 10758 2074 0 1 16777215 0 0 12632256
+1 3514 2974 20 2074 7 1 16777215 0 0 0
+0 3564 674 2200 275 Nurse Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 3564 3074 6000 250 Frequently found under rock or reef ledges.  Carnivorous with well-developed organs for scent and vibration detection.~~Like all sharks, the nurse shark has a skeleton of cartilage rather than bone.  Instead of scales, its body is covered with tiny razor-sharp denticles.  The teeth are specialized forms of denticles.  Sharks must continually swim or will slowly sink because they have no air bladder.~~Edibility is poor.~~Range is from Rhode Island to Brazil, including the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3564 9174 1000 275 157.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3564 10274 900 275 10|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 11
+0 5450 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5588 574 3000 275 Total length 502.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5888 574 10758 20 6 0 0 0 10 8421504
+0 5928 574 5000 275 Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6238 574 10758 1522 0 1 16777215 0 0 12632256
+1 6238 2974 20 1522 7 1 16777215 0 0 0
+0 6288 674 2200 275 Red Emperor|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6538 674 2200 275 Lutjanus sebae|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 3074 6000 250 Called seaperch in Australia.  Inhabits the areas around lagoon coral reefs and sandy bottoms.~~The red emperor is a valuable food fish and considered a great sporting fish that fights with fury when hooked.  The flesh of an old fish is just as tender to eat as that of the very young.~~Range is from the Indo-Pacific to East Africa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6288 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 10274 900 275 11|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 12
+0 7622 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7760 574 10758 1890 0 1 16777215 0 0 12632256
+1 7760 2974 20 1890 7 1 16777215 0 0 0
+0 7810 674 2200 275 Yellowtail Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7810 3074 6000 250 Prefers to congregate in loose groups in the open water above reef areas.  Has well-developed teeth and usually feeds at night on small fishes, crustaceans, and plankton.~~The yellowtail snapper repeatedly snaps its jaws after it has been caught.  Divers have been injured by these fish.~~This is an excellent game fish with tenacious fighting ability and tasty flesh.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7810 9174 1000 275 29.53|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7810 10274 900 275 12|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 13
+0 9512 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9650 574 3000 275 Total length 135.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9950 574 10758 20 6 0 0 0 10 8421504
+0 9990 574 5000 275 Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 10300 574 10758 1338 0 1 16777215 0 0 12632256
+1 10300 2974 20 1338 7 1 16777215 0 0 0
+0 10350 674 2200 275 Atlantic Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 10350 3074 6000 250 Found in mid-water areas around reefs, wrecks and bridges.  The tiny, all-black juveniles drift motionless in the shallows, looking like leaves and pods of mangrove.~~Edibility is good.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 10350 9174 1000 275 35.43|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 10350 10274 900 275 13|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 14
+0 11500 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11638 574 3000 275 Total length 90.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11938 574 10758 20 6 0 0 0 10 8421504
+0 11978 574 5000 275 Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12288 574 10758 2442 0 1 16777215 0 0 12632256
+1 12288 2974 20 2442 7 1 16777215 0 0 0
+0 12338 674 2200 275 Clown Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12588 674 2200 275 Ballistoides conspicillum|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 3074 6000 250 Also known as the big spotted triggerfish.  Inhabits outer reef areas and feeds upon crustaceans and mollusks by crushing them with powerful teeth.  They are voracious eaters, and divers report seeing the clown triggerfish devour beds of pearl oysters.~~Do not eat this fish.  According to an 1878 account, "the poisonous flesh acts primarily upon the nervous tissue of the stomach, occasioning violent spasms of that organ, and shortly afterwards all the muscles of the body.  The frame becomes rocked with spasms, the tongue thickened, the eye fixed, the breathing laborious, and the patient expires in a paroxysm of extreme suffering."~~Not edible.~~Range is Indo-Pacific and East Africa to Somoa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12338 9174 1000 275 19.69|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 10274 900 275 14|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 15
+0 14592 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 14730 574 3000 275 Total length 50.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 15030 574 10758 20 6 0 0 0 10 8421504
+0 15070 574 5000 275 Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 3 records 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 17
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1338 0 1 16777215 0 0 12632256
+1 1274 2974 20 1338 7 1 16777215 0 0 0
+0 1324 674 2200 275 Giant Maori Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1574 674 2200 275 Cheilinus undulatus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 This is the largest of all the wrasse.  It is found in dense reef areas, feeding on a wide variety of mollusks, fishes, sea urchins, crustaceans, and other invertebrates. In spite of its immense size, divers find it a very wary fish.~~Edibility is considered poor.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 90.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 16
+0 2474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2612 574 3000 275 Total length 229.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+# syn-layout.net.rpmf
+pages 4 author Synthetic files 0
+page 66
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Blue Angelfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1924 674 2200 275 Pomacanthus nauarchus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Habitat is around boulders, caves, coral ledges and crevices in shallow waters.  Swims alone or in groups.~~Its color changes dramatically from juvenile to adult.  The mature adult fish can startle divers by producing a powerful drumming or thumping sound intended to warn off predators.~~Edibility is good.~~Range is the entire Indo-Pacific region.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 11.81|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 1
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3514 574 3000 275 Total length 30.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 20 6 0 0 0 10 8421504
+0 3854 574 5000 275 Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 4164 574 10758 1154 0 1 16777215 0 0 12632256
+1 4164 2974 20 1154 7 1 16777215 0 0 0
+0 4214 674 2200 275 Ornate Butterflyfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4214 3074 6000 250 Normally seen in pairs around dense coral areas from very shallow to moderate depths.  The butterflyfish feeds mainly on coral polyps and anemones.~~Edibility is poor.~~Range is Indo-Pacific from Sri Lanka to Polynesia.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 4214 9174 1000 275 7.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 4214 10274 900 275 1|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 2
+0 5180 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5318 574 3000 275 Total length 19.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5618 574 10758 20 6 0 0 0 10 8421504
+0 5658 574 5000 275 Cod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5968 574 10758 1522 0 1 16777215 0 0 12632256
+1 5968 2974 20 1522 7 1 16777215 0 0 0
+0 6018 674 2200 275 Lunartail Rockcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6268 674 2200 275 Variola louti|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 3074 6000 250 Also known as the coronation trout.  It is found around coral reefs from shallow to very deep waters.  Feeds primarily on small fishes.~~Although this rockcod is considered a good game and food fish, the large ones may contain a toxin and should not be eaten.  There is no way to discern whether the fish contains toxin.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6018 9174 1000 275 31.50|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6018 10274 900 275 2|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 3
+0 7352 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7490 574 10758 1890 0 1 16777215 0 0 12632256
+1 7490 2974 20 1890 7 1 16777215 0 0 0
+0 7540 674 2200 275 Lingcod|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7540 3074 6000 250 Widely found from near the shore to very deep waters.  Young fish stay on sand or mud bottoms of bays and inshore areas.  The lingcod is a voracious predator, eating many different fishes and octopuses.~~This fish changes color when stressed.  The flesh color also changes, from a greenish hue when caught to white when cooked.~~Edibility is good; Lingcod is a popular sport and commercial fish.~~Range is Alaska to Northern Baja California.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7540 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7540 10274 900 275 3|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 4
+0 9242 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9380 574 10758 20 6 0 0 0 10 8421504
+0 9420 574 5000 275 Eel|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9730 574 10758 1890 0 1 16777215 0 0 12632256
+1 9730 2974 20 1890 7 1 16777215 0 0 0
+0 9780 674 2200 275 California Moray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 9780 3074 6000 250 This fish hides in a shallow-water lair with just its head protruding during the day.  At night it feeds on octopuses, crustaceans, and small fish close by.~~If caught, it will bite anything nearby with its large fang-like teeth.  Divers can be bitten by a moray eel when sticking their hands into crevices or holes in search of lobster or abalone.~~Edibility is good.~~Range is from Southern California to Southern Baja.|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 9780 9174 1000 275 59.06|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9780 10274 900 275 4|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 5
+0 11482 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11620 574 3000 275 Total length 150.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11920 574 10758 20 6 0 0 0 10 8421504
+0 11960 574 5000 275 Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12270 574 10758 2074 0 1 16777215 0 0 12632256
+1 12270 2974 20 2074 7 1 16777215 0 0 0
+0 12320 674 2200 275 Bat Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12320 3074 6000 250 Also know as the grinder ray because of its flat grinding teeth used to crush its meal of crustaceans or invertebrates.  Inhabits bays, sloughs, and kelp beds with sandy bottoms.~~The bat ray digs up food with its wings and snout, and will even bite off overhanging ledges to get at prey.  It hunts singly or in groups.  When resting, it buries itself in sand with just the eyes protruding.~~Edibility is poor.~~Range is from Oregon to the Gulf of California.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12320 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12320 10274 900 275 5|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 6
+0 14206 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 1 records 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 38
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1890 0 1 16777215 0 0 12632256
+1 1274 2974 20 1890 7 1 16777215 0 0 0
+0 1324 674 2200 275 Spotted Eagle Ray|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 Found in reef areas and sandy bottoms.  The spotted eagle ray has a poisonous spine on its tail and incredibly powerful jaws to crush oysters, clams, and numerous crustaceans.  Divers report large schools during breeding season.~~This ray is an active swimmer and often leaps into the air.  The slapping sound it makes on the water is thought to mark a territory.~~Edibility is poor.~~Range is throughout the tropics.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 6|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 7
+0 3026 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3164 574 3000 275 Total length 256.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3464 574 10758 20 6 0 0 0 10 8421504
+0 3504 574 5000 275 Scorpionfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3814 574 10758 2074 0 1 16777215 0 0 12632256
+1 3814 2974 20 2074 7 1 16777215 0 0 0
+0 3864 674 2200 275 Firefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 4114 674 2200 275 Pterois volitans|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 3074 6000 250 Also known as the turkeyfish.  Inhabits reef caves and crevices.  The firefish is usually stationary during the day, but feeds actively at night.  Favorite foods are crustaceans.~~The dorsal spines of the firefish are needle-like and contain venom.  They can inflict an extremely painful wound.~~Edibility is poor.~~Range is from Western Australia to Malaysia.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3864 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3864 10274 900 275 7|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 8
+0 5750 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5888 574 3000 275 Total length 38.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6188 574 10758 20 6 0 0 0 10 8421504
+0 6228 574 5000 275 Sculpin|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6538 574 10758 2074 0 1 16777215 0 0 12632256
+1 6538 2974 20 2074 7 1 16777215 0 0 0
+0 6588 674 2200 275 Cabezon|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6588 3074 6000 250 Often called the great marbled sculpin.  Found over rocky or shell-encrusted bottoms from shallow to moderately deep waters.  It feeds primarily on crustaceans and mollusks.~~The male cabezon will not budge while guarding its nest and can even be touched by divers.~~Edibility is good; the flesh is bluish-green but turns white when cooked.  The eggs of the cabezon are poisonous.~~Range is from Alaska to Central Baja.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6588 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6588 10274 900 275 8|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 9
+0 8474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 8612 574 3000 275 Total length 99.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 2 records 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 67
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 20 6 0 0 0 10 8421504
+0 1314 574 5000 275 Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1624 574 10758 1890 0 1 16777215 0 0 12632256
+1 1624 2974 20 1890 7 1 16777215 0 0 0
+0 1674 674 2200 275 Swell Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1674 3074 6000 250 Inhabits shallow reef caves and crevices and kelp beds along the coast and offshore islands.  This shark feeds at night on fishes and crustaceans and is totally harmless to divers.~~For defense, the swell shark inflates its stomach with water to tightly lodge itself in a reef crevice.  ~~Edibility is poor.~~Range is from Monterey Bay to Acapulco.  Also found in Chile.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1674 9174 1000 275 40.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1674 10274 900 275 9|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 10
+0 3376 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 3514 574 10758 2074 0 1 16777215 0 0 12632256
+1 3514 2974 20 2074 7 1 16777215 0 0 0
+0 3564 674 2200 275 Nurse Shark|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 3564 3074 6000 250 Frequently found under rock or reef ledges.  Carnivorous with well-developed organs for scent and vibration detection.~~Like all sharks, the nurse shark has a skeleton of cartilage rather than bone.  Instead of scales, its body is covered with tiny razor-sharp denticles.  The teeth are specialized forms of denticles.  Sharks must continually swim or will slowly sink because they have no air bladder.~~Edibility is poor.~~Range is from Rhode Island to Brazil, including the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 3564 9174 1000 275 157.48|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 3564 10274 900 275 10|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 11
+0 5450 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 5588 574 3000 275 Total length 502.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 5888 574 10758 20 6 0 0 0 10 8421504
+0 5928 574 5000 275 Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 6238 574 10758 1522 0 1 16777215 0 0 12632256
+1 6238 2974 20 1522 7 1 16777215 0 0 0
+0 6288 674 2200 275 Red Emperor|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 6538 674 2200 275 Lutjanus sebae|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 3074 6000 250 Called seaperch in Australia.  Inhabits the areas around lagoon coral reefs and sandy bottoms.~~The red emperor is a valuable food fish and considered a great sporting fish that fights with fury when hooked.  The flesh of an old fish is just as tender to eat as that of the very young.~~Range is from the Indo-Pacific to East Africa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 6288 9174 1000 275 |Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 6288 10274 900 275 11|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 12
+0 7622 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 7760 574 10758 1890 0 1 16777215 0 0 12632256
+1 7760 2974 20 1890 7 1 16777215 0 0 0
+0 7810 674 2200 275 Yellowtail Snapper|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 7810 3074 6000 250 Prefers to congregate in loose groups in the open water above reef areas.  Has well-developed teeth and usually feeds at night on small fishes, crustaceans, and plankton.~~The yellowtail snapper repeatedly snaps its jaws after it has been caught.  Divers have been injured by these fish.~~This is an excellent game fish with tenacious fighting ability and tasty flesh.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 7810 9174 1000 275 29.53|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 7810 10274 900 275 12|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 13
+0 9512 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 9650 574 3000 275 Total length 135.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 9950 574 10758 20 6 0 0 0 10 8421504
+0 9990 574 5000 275 Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 10300 574 10758 1338 0 1 16777215 0 0 12632256
+1 10300 2974 20 1338 7 1 16777215 0 0 0
+0 10350 674 2200 275 Atlantic Spadefish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 10350 3074 6000 250 Found in mid-water areas around reefs, wrecks and bridges.  The tiny, all-black juveniles drift motionless in the shallows, looking like leaves and pods of mangrove.~~Edibility is good.~~Range is Bermuda, New England to Brazil, and the Gulf of Mexico.~~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 10350 9174 1000 275 35.43|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 10350 10274 900 275 13|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 14
+0 11500 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 11638 574 3000 275 Total length 90.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 11938 574 10758 20 6 0 0 0 10 8421504
+0 11978 574 5000 275 Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 12288 574 10758 2442 0 1 16777215 0 0 12632256
+1 12288 2974 20 2442 7 1 16777215 0 0 0
+0 12338 674 2200 275 Clown Triggerfish|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 12588 674 2200 275 Ballistoides conspicillum|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 3074 6000 250 Also known as the big spotted triggerfish.  Inhabits outer reef areas and feeds upon crustaceans and mollusks by crushing them with powerful teeth.  They are voracious eaters, and divers report seeing the clown triggerfish devour beds of pearl oysters.~~Do not eat this fish.  According to an 1878 account, "the poisonous flesh acts primarily upon the nervous tissue of the stomach, occasioning violent spasms of that organ, and shortly afterwards all the muscles of the body.  The frame becomes rocked with spasms, the tongue thickened, the eye fixed, the breathing laborious, and the patient expires in a paroxysm of extreme suffering."~~Not edible.~~Range is Indo-Pacific and East Africa to Somoa.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 12338 9174 1000 275 19.69|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 12338 10274 900 275 14|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 15
+0 14592 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 14730 574 3000 275 Total length 50.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 15030 574 10758 20 6 0 0 0 10 8421504
+0 15070 574 5000 275 Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 15677 574 4000 275 Page 3 records 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+page 17
+0 100 9000 1500 300 textop|Arial|Helvetica 8 r0 s1 t0 c255 b16777215 tr1 cut0 al1 ww0 rtl0 ps0 html0
+0 574 574 3000 400 Layout|Arial|Helvetica 16 r0 s3 t2 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 574 3774 2500 400 centered|Arial|Helvetica 10 r0 s0 t0 c0 b13421772 tr0 cut0 al2 ww0 rtl0 ps0 html0
+0 574 6374 2000 400 right|Arial|Helvetica 10 r0 s0 t1 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 674 8574 900 500 rotated|Arial|Helvetica 7 r450 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 574 3000 275 920|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 3774 2000 275 15977|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1024 5874 2000 275 first|Arial|Helvetica 7 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+1 1274 574 10758 1338 0 1 16777215 0 0 12632256
+1 1274 2974 20 1338 7 1 16777215 0 0 0
+0 1324 674 2200 275 Giant Maori Wrasse|Arial|Helvetica 10 r0 s1 t0 c0 b16777215 tr1 cut1 al0 ww0 rtl0 ps0 html0
+0 1574 674 2200 275 Cheilinus undulatus|Arial|Helvetica 8 r0 s2 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 3074 6000 250 This is the largest of all the wrasse.  It is found in dense reef areas, feeding on a wide variety of mollusks, fishes, sea urchins, crustaceans, and other invertebrates. In spite of its immense size, divers find it a very wary fish.~~Edibility is considered poor.~~Range is the Indo-Pacific and the Red Sea.~|Arial|Helvetica 8 r0 s0 t0 c0 b16777215 tr1 cut0 al2 ww1 rtl0 ps0 html0
+0 1324 9174 1000 275 90.16|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 1324 10274 900 275 15|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0 note Record 16
+0 2474 9174 1000 200 bottom|Arial|Helvetica 6 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
+0 2612 574 3000 275 Total length 229.0|Arial|Helvetica 10 r0 s0 t0 c0 b16777215 tr1 cut0 al0 ww0 rtl0 ps0 html0
